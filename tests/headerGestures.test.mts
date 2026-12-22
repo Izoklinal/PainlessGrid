@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { resizeEdge, dragStarted, dropAfter } from '../src/headerGestures.ts';
+const current = { left: 100, right: 200, resizable: true };
+const previous = { right: 100, resizable: true };
+assert.equal(resizeEdge(103, current, previous), 'previous');
+assert.equal(resizeEdge(97, current, previous), 'previous');
+assert.equal(resizeEdge(197, current, previous), 'current');
+assert.equal(resizeEdge(150, current, previous), null);
+assert.equal(resizeEdge(103, current, { right: 170, resizable: true }), null);
+assert.equal(resizeEdge(103, current, { right: 100, resizable: false }), null);
+assert.equal(resizeEdge(199, { ...current, resizable: false }, previous), null);
+assert.equal(dragStarted(10, 10, 12, 12), false);
+assert.equal(dragStarted(10, 10, 13, 14), true);
+assert.equal(dropAfter(149, 100, 100), false);
+assert.equal(dropAfter(150, 100, 100), true);
+console.log('header gestures: boundary hit test, drag threshold and insertion side passed');

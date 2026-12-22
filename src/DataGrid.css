@@ -1,0 +1,406 @@
+/* Generic DataGrid controls. Theme variables may be overridden by the host. */
+.dg,
+.dg__backdrop,
+.dg__context-menu {
+    --dg-surface: var(--color-surface, light-dark(#fff, #20252b));
+    --dg-panel: var(--color-surface-elevated, var(--dg-surface));
+    --dg-text: var(--color-text, light-dark(#25303c, #e4e9ef));
+    --dg-muted: var(--color-text-muted, light-dark(#64748b, #9aa8b8));
+    --dg-border: var(--color-border, light-dark(#d5dce5, #434d59));
+    --dg-accent: var(--color-primary, #4685e8);
+    color: var(--dg-text);
+    font-size: 12px;
+}
+.dg {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+}
+.dg__toolbar, .dg__status {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 6px;
+    padding: 5px 0;
+}
+.dg__spacer { flex: 1; }
+.dg__muted { color: var(--dg-muted); }
+.dg__viewport:focus-visible { outline: 1px solid var(--dg-accent); outline-offset: -1px; }
+.dg--selectable .vt__cell { user-select: none; }
+.dg .dg__scrollbars--always { overflow: scroll; }
+.dg .dg__scrollbars--hidden { scrollbar-width: none; }
+.dg .dg__scrollbars--hidden::-webkit-scrollbar { display: none; }
+.dg .vt__header .vt__content { padding: 0 5px; }
+.dg .vt__header .vt__value { width: 100%; }
+.dg .vt__header, .dg .vt__group-header {
+    user-select: none;
+    -webkit-user-select: none;
+}
+.dg .dg__draggable-header { cursor: grab; touch-action: none; overflow: visible; transition: background-color 140ms ease; }
+.dg .dg__draggable-header:focus-visible { outline: 2px solid var(--dg-accent); outline-offset: -2px; }
+.dg__header { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; box-sizing: border-box; }
+.dg__header-label { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dg__header .dg__sort-mark { display: inline-flex; gap: 1px; align-items: center; color: var(--dg-accent); }
+.dg__sort-mark svg { width: 12px; height: 12px; }
+.dg__header .dg__sort-mark small { font-size: 9px; }
+.dg .vt__header > .dg__resize {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    /* The containing block ends at the padding edge, before the border. */
+    right: calc(-5px - var(--dg-header-border, 1px));
+    cursor: col-resize;
+    touch-action: none;
+}
+.dg .vt__header.vt__pinned--left.vt__pin-edge { --dg-header-border: var(--vt-pin-border-size, 2px); }
+.dg__resize::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 50%;
+    width: 4px;
+    transform: translateX(-50%);
+    background: var(--dg-accent);
+    opacity: 0;
+    transition: opacity 120ms ease;
+    pointer-events: none;
+}
+.dg__resize:is(:hover, :focus-visible)::after,
+.dg .vt__header:is(.dg__header--resize-hover, .dg__header--resizing) > .dg__resize::after {
+    opacity: 1;
+}
+/* Draw the whole centered indicator above neighboring headers, but keep
+   unpinned headers below the pinned region when scrolling horizontally. */
+.dg .vt__leaf-row .vt__header:is(.dg__header--resize-hover, .dg__header--resizing, :has(> .dg__resize:focus-visible)) {
+    z-index: 1;
+}
+.dg .vt__leaf-row .vt__header.vt__pinned:is(.dg__header--resize-hover, .dg__header--resizing, :has(> .dg__resize:focus-visible)) {
+    z-index: 3;
+}
+.dg .vt__table--sticky-header .vt__leaf-row .vt__header:is(.dg__header--resize-hover, .dg__header--resizing, :has(> .dg__resize:focus-visible)) {
+    z-index: 6;
+}
+.dg .vt__table--sticky-header .vt__leaf-row .vt__header.vt__pinned:is(.dg__header--resize-hover, .dg__header--resizing, :has(> .dg__resize:focus-visible)) {
+    z-index: 10;
+}
+.dg .dg__header--dragging { cursor: grabbing; }
+.dg .dg__header--dragging .dg__header { opacity: .38; }
+.dg .dg__header--drop-before, .dg .dg__header--drop-after {
+    background-image: linear-gradient(color-mix(in srgb, var(--dg-accent) 15%, transparent), color-mix(in srgb, var(--dg-accent) 15%, transparent));
+}
+.dg .dg__header--drop-before::after, .dg .dg__header--drop-after::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 3px;
+    background: var(--dg-accent); z-index: 3; pointer-events: none;
+    animation: dg-drop-in 120ms ease both;
+}
+.dg .dg__header--drop-before::after { left: 0; }
+.dg .dg__header--drop-after::after { right: 0; }
+.dg__drag-preview {
+    position: fixed; z-index: 10002; pointer-events: none;
+    max-width: 188px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    box-sizing: border-box; padding: 9px 13px;
+    color: var(--color-text, light-dark(#25303c, #e4e9ef));
+    background: var(--color-surface-elevated, var(--color-surface, light-dark(#fff,#20252b)));
+    border: 1px solid var(--color-primary, #4685e8); border-radius: 7px;
+    box-shadow: 0 7px 24px rgb(0 0 0 / 22%); font: 600 12px/1.35 system-ui, sans-serif;
+    animation: dg-drag-in 140ms ease both; color-scheme: light dark;
+}
+@keyframes dg-drag-in { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes dg-drop-in { from { opacity: 0; transform: scaleY(.5); } to { opacity: 1; transform: none; } }
+.dg__quick-filter { display: flex; gap: 4px; align-items: center; height: 100%; min-width: 0; }
+.dg__quick-filter input { min-width: 0; width: 100%; flex: 1; height: 24px; padding: 3px 4px; font-size: 11px; }
+.dg__quick-filter button.is-active { color: var(--dg-accent); border-color: var(--dg-accent); }
+.dg .vt__cell.dg__selected {
+    background-image: linear-gradient(color-mix(in srgb, var(--dg-accent) 25%, transparent), color-mix(in srgb, var(--dg-accent) 25%, transparent)) !important;
+    outline: 1px solid color-mix(in srgb, var(--dg-accent) 65%, transparent);
+    outline-offset: -1px;
+}
+.dg .vt__cell.dg__anchor { outline: 2px solid var(--dg-accent); outline-offset: -2px; }
+.dg .vt__cell.dg__colored-text .vt__value,
+.dg .vt__cell.dg__colored-text .vt__value span { color: var(--dg-column-color) !important; }
+.dg__status { border-top: 1px solid var(--dg-border); font-variant-numeric: tabular-nums; gap: 12px; }
+.dg__notice { padding: 6px 9px; color: var(--dg-text); background: var(--dg-panel); border: 1px solid var(--dg-border); border-radius: 6px; }
+
+.dg button, .dg__dialog button, .dg__context-menu button,
+.dg input, .dg__dialog input, .dg__dialog select, .dg__dialog textarea {
+    font: inherit;
+    box-sizing: border-box;
+    color: var(--dg-text);
+    background: var(--dg-surface);
+    border: 1px solid var(--dg-border);
+    border-radius: 5px;
+}
+.dg button, .dg__dialog button, .dg__context-menu button { cursor: pointer; padding: 5px 8px; min-height: 26px; }
+.dg button:disabled, .dg__dialog button:disabled, .dg__context-menu button:disabled { opacity: 0.45; cursor: not-allowed; }
+.dg :is(button,input):focus-visible, .dg__dialog :is(button,input,select,textarea):focus-visible, .dg__header-label:focus-visible {
+    outline: 2px solid var(--dg-accent); outline-offset: -1px;
+}
+.dg button:hover:not(:disabled), .dg__dialog button:hover:not(:disabled), .dg__context-menu button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dg-surface) 90%, var(--dg-accent));
+}
+.dg__dialog input:not([type="checkbox"]), .dg__dialog select, .dg__dialog textarea {
+    min-width: 0; width: 100%; min-height: 30px; padding: 5px 7px;
+}
+.dg__dialog input[type="checkbox"] { accent-color: var(--dg-accent); flex-shrink: 0; }
+.dg__dialog input[type="color"] { padding: 2px; width: 36px; flex-shrink: 0; cursor: pointer; }
+.dg__backdrop {
+    position: fixed; inset: 0; z-index: 10000;
+    display: flex; justify-content: center; align-items: center;
+    background: rgb(0 0 0 / 40%); padding: 16px; box-sizing: border-box;
+    color-scheme: light dark;
+}
+.dg__dialog {
+    box-sizing: border-box;
+    display: flex; flex-direction: column; min-height: 0;
+    width: min(780px, 100%); height: min(650px, calc(100dvh - 32px)); max-height: 100%;
+    background: var(--dg-panel); color: var(--dg-text);
+    border: 1px solid var(--dg-border); border-radius: 12px;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 25%); overflow: hidden;
+    font: 13px/1.35 system-ui, sans-serif;
+}
+.dg__dialog-head, .dg__dialog-foot { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 12px 15px; }
+.dg__dialog-head { border-bottom: 1px solid var(--dg-border); justify-content: space-between; font-size: 15px; }
+.dg__dialog-foot { border-top: 1px solid var(--dg-border); flex-wrap: wrap; justify-content: flex-end; }
+.dg__dialog .dg__primary { background: var(--dg-accent); color: var(--color-on-primary, #fff); border-color: var(--dg-accent); }
+.dg__settings-layout { display: grid; flex: 1 1 0; grid-template-columns: 180px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.dg__settings-tabs { min-width: 0; overflow: auto; padding: 12px 9px; border-right: 1px solid var(--dg-border); background: color-mix(in srgb, var(--dg-panel) 96%, var(--dg-text)); }
+.dg__dialog button.dg__settings-tab { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px 10px; text-align: left; border: 1px solid transparent; background: transparent; margin-bottom: 4px; }
+.dg__settings-tab svg { flex: 0 0 16px; }
+.dg__settings-tab span { flex: 1; }
+.dg__settings-tab small { font-size: 10px; color: var(--dg-accent); }
+.dg__dialog button.dg__settings-tab.is-active { color: var(--dg-accent); border-color: color-mix(in srgb, var(--dg-accent) 28%, transparent); background: color-mix(in srgb, var(--dg-panel) 88%, var(--dg-accent)); font-weight: 600; }
+.dg__settings-main { min-width: 0; min-height: 0; overflow: auto; padding: 20px; scrollbar-width: thin; }
+.dg__settings-main > .dg__field { margin-bottom: 12px; }
+.dg__settings-main h3 { font-size: 14px; margin: 20px 0 10px; overflow: hidden; text-overflow: ellipsis; }
+.dg__settings-main h3:first-child { margin-top: 0; }
+.dg__visibility-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 4px; max-height: 200px; overflow: auto; margin: 9px 0; padding: 4px; border: 1px solid var(--dg-border); border-radius: 7px; }
+.dg__column-item { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 5px; min-width: 0; }
+.dg__column-item.is-active { background: color-mix(in srgb, var(--dg-panel) 85%, var(--dg-accent)); }
+.dg__dialog button.dg__column-label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; }
+.dg__settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+.dg__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--dg-muted); font-size: 12px; }
+.dg__check { display: flex; gap: 5px; align-items: center; }
+.dg__line { display: flex; align-items: center; gap: 6px; }
+.dg__line > select { flex: 1; min-width: 0; }
+.dg__wrap { flex-wrap: wrap; }
+.dg__filter-editor { display: flex; flex-direction: column; gap: 6px; }
+.dg__clause { display: flex; flex-direction: column; gap: 5px; padding: 7px; border: 1px solid var(--dg-border); border-radius: 6px; }
+.dg__sort-item { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.dg__sort-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.dg__context-menu {
+    position: fixed; z-index: 10001; display: grid; gap: 2px; width: min(250px, calc(100vw - 8px));
+    max-height: min(50vh, 420px); overflow: auto; padding: 5px; box-sizing: border-box;
+    border-radius: 8px; border: 1px solid var(--dg-border); background: var(--dg-panel);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 20%); color-scheme: light dark;
+}
+.dg__context-menu button { text-align: left; border: 0; }
+/* Explicit dimensions override generic button styles. */
+.dg button.dg__icon-button, .dg__dialog button.dg__icon-button, .dg button.vt__expander {
+    --dg-icon-size: 30px;
+    display: inline-grid; place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 var(--dg-icon-size);
+    width: var(--dg-icon-size); min-width: var(--dg-icon-size); max-width: var(--dg-icon-size);
+    height: var(--dg-icon-size); min-height: var(--dg-icon-size); max-height: var(--dg-icon-size);
+    padding: 0; line-height: 1; margin: 0;
+}
+.dg button.dg__icon-button svg, .dg__dialog button.dg__icon-button svg, .dg button.vt__expander svg { display: block; width: 16px; height: 16px; margin: 0; }
+.dg .dg__header button.dg__icon-button { --dg-icon-size: 22px; background: transparent; border-color: transparent; }
+.dg .dg__quick-filter button.dg__icon-button { --dg-icon-size: 24px; }
+.dg button.vt__expander { --dg-icon-size: 22px; background: transparent; border: 0; }
+.dg__dialog .dg__sort-item button.dg__icon-button { --dg-icon-size: 28px; }
+@media (max-width: 600px) {
+    .dg__settings-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+    .dg__settings-tabs { display: flex; gap: 4px; border-right: 0; border-bottom: 1px solid var(--dg-border); padding: 6px; overflow-x: auto; }
+    .dg__dialog button.dg__settings-tab { flex: 0 0 auto; width: auto; margin: 0; padding: 6px 8px; }
+    .dg__settings-main { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dg__drag-preview, .dg .dg__header--drop-before::after, .dg .dg__header--drop-after::after { animation: none; }
+    .dg .dg__draggable-header, .dg__resize::after { transition: none; }
+}
+.dg .dg__context-row > .vt__cell { color: var(--dg-muted); }
+
+.dg .dg__quick-filter button.dg__icon-button.is-active { color: var(--dg-accent); border-color: var(--dg-accent); }
+/* v4: compact filter popover and persistent presets */
+.dg__filter-popover {
+    --dg-surface: var(--color-surface, light-dark(#fff, #20252b));
+    --dg-panel: var(--color-surface-elevated, var(--dg-surface));
+    --dg-text: var(--color-text, light-dark(#25303c, #e4e9ef));
+    --dg-muted: var(--color-text-muted, light-dark(#64748b, #9aa8b8));
+    --dg-border: var(--color-border, light-dark(#d5dce5, #434d59));
+    --dg-accent: var(--color-primary, #4685e8);
+    position: fixed; z-index: 10003; display: flex; flex-direction: column; min-height: 0;
+    box-sizing: border-box; color: var(--dg-text); background: var(--dg-panel);
+    border: 1px solid var(--dg-border); border-radius: 9px;
+    box-shadow: 0 8px 26px rgb(0 0 0 / 24%); font: 12px/1.35 system-ui, sans-serif;
+    color-scheme: light dark; overflow: hidden;
+}
+.dg__filter-popover-head, .dg__filter-popover-foot {
+    display: flex; align-items: center; gap: 8px; padding: 9px 10px; flex: 0 0 auto;
+}
+.dg__filter-popover-head { justify-content: space-between; border-bottom: 1px solid var(--dg-border); }
+.dg__filter-popover-head strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dg__filter-popover-body { min-height: 0; overflow: auto; padding: 10px; }
+.dg__filter-popover-foot { justify-content: flex-end; border-top: 1px solid var(--dg-border); }
+.dg__filter-popover :is(button,input,select,textarea) {
+    box-sizing: border-box; font: inherit; color: var(--dg-text);
+    border: 1px solid var(--dg-border); border-radius: 5px;
+    background: var(--dg-surface); padding: 6px 8px; min-height: 30px;
+}
+.dg__filter-popover :is(input,textarea,select) { width: 100%; min-width: 0; }
+.dg__filter-popover button { cursor: pointer; }
+.dg__filter-popover button:disabled { opacity: .45; cursor: not-allowed; }
+.dg__filter-popover button.dg__icon-button {
+    display: inline-grid; place-items: center; width: 28px; height: 28px;
+    min-width: 28px; min-height: 28px; max-width: 28px; max-height: 28px;
+    padding: 0; flex: 0 0 28px; line-height: 1;
+}
+.dg__filter-popover button.dg__icon-button svg { display: block; width: 16px; height: 16px; }
+.dg__filter-popover .dg__primary { background: var(--dg-accent); border-color: var(--dg-accent); color: var(--color-on-primary, #fff); }
+.dg__filter-popover :is(button,input,select,textarea):focus-visible { outline: 2px solid var(--dg-accent); outline-offset: -1px; }
+.dg__visibility-groups { max-height: 245px; overflow: auto; padding: 5px; margin: 8px 0; border: 1px solid var(--dg-border); border-radius: 7px; }
+.dg__visibility-groups .dg__visibility-list { max-height: none; overflow: visible; border: none; margin: 0; padding: 3px; }
+.dg__visibility-group + .dg__visibility-group { border-top: 1px solid var(--dg-border); padding-top: 6px; margin-top: 6px; }
+.dg__category-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; font-size: 12px; color: var(--dg-muted); }
+.dg__preset-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--dg-border); }
+.dg__preset-item strong { flex: 1 1 120px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dg__settings-main > .dg__line + .dg__line { margin-top: 8px; }
+.dg .vt__cell.dg__utility .vt__content, .dg .vt__header.dg__utility .vt__content { padding: 0; gap: 0; justify-content: center; }
+.dg .vt__cell.dg__utility { color: var(--dg-muted); font-variant-numeric: tabular-nums; }
+.dg .vt__cell.dg__expand-column .vt__value { display: none; }
+.dg__status { min-height: 28px; box-sizing: border-box; }
+.dg__status-divider { width: 1px; height: 16px; background: var(--dg-border); }
+.dg__total-label { font-weight: 750; }
+.dg .vt__cell.dg__cell--dragging > .vt__content { opacity: .28; }
+.dg .vt__cell.dg__cell--drop-before { box-shadow: inset 3px 0 var(--dg-accent) !important; }
+.dg .vt__cell.dg__cell--drop-after { box-shadow: inset -3px 0 var(--dg-accent) !important; }
+.dg__column-ghost {
+    position: fixed; z-index: 10002; pointer-events: none; box-sizing: border-box; overflow: hidden;
+    border-radius: 5px; outline: 2px solid var(--color-primary, #4685e8);
+    background: var(--color-surface, light-dark(#fff,#20252b)); opacity: .95;
+    box-shadow: 0 9px 28px rgb(0 0 0 / 30%); animation: dg-column-lift 140ms ease-out both;
+    color-scheme: light dark;
+}
+.dg__column-ghost-content { position: relative; width: 100%; height: 100%; overflow: hidden; }
+@keyframes dg-column-lift { from { opacity: .65; transform: scale(.985); } to { opacity: .95; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .dg__column-ghost { animation: none; } }
+
+/* Context menu is now the primary command surface. */
+.dg__context-menu { width: min(280px, calc(100vw - 8px)); gap: 0; padding: 5px; }
+.dg__menu-group { display: grid; gap: 2px; padding: 4px 0; }
+.dg__menu-group + .dg__menu-group { border-top: 1px solid var(--dg-border); }
+.dg__menu-heading { padding: 4px 8px 3px; font-size: 10px; font-weight: 650; color: var(--dg-muted); }
+.dg__context-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 31px; padding: 6px 9px; text-align: left; }
+.dg__menu-check {
+    display: inline-grid; place-items: center; box-sizing: border-box;
+    width: 16px; height: 16px; flex: 0 0 16px;
+    color: var(--color-on-primary, #fff); border: 1px solid var(--dg-border); border-radius: 4px;
+}
+.dg__menu-check.is-checked { background: var(--dg-accent); border-color: var(--dg-accent); }
+.dg__menu-check svg { display: block; width: 13px; height: 13px; }
+.dg__context-menu button:focus-visible { outline: 2px solid var(--dg-accent); outline-offset: -2px; }
+
+/* Height/width slider and exact input share one value. */
+.dg__size-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 18px; }
+.dg__size-controls { display: flex; align-items: center; gap: 8px; }
+.dg__dialog .dg__size-controls input[type="range"] {
+    flex: 1 1 0; min-width: 24px; width: 100%; height: 30px;
+    padding: 0; margin: 0; background: transparent; border: 0; accent-color: var(--dg-accent);
+    cursor: pointer;
+}
+.dg__dialog .dg__size-controls input[type="number"] { flex: 0 0 70px; width: 70px; min-width: 0; text-align: right; }
+.dg__dialog button.dg__size-reset { min-height: 22px; padding: 2px 6px; font-size: 11px; }
+.dg__visibility-item {
+    min-height: 30px; box-sizing: border-box; padding: 5px 7px; gap: 7px;
+    border: 1px solid transparent; cursor: pointer; color: var(--dg-text);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.dg__visibility-item:not(.is-locked):hover { background: color-mix(in srgb, var(--dg-panel) 87%, var(--dg-accent)); border-color: var(--dg-border); }
+.dg__visibility-item.is-locked { cursor: default; opacity: .7; }
+.dg__visibility-item input { margin: 0; cursor: inherit; }
+.dg__visibility-label { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Higher specificity than the header's hover transition: all column cell
+   types move together while the ghost is held. */
+.dg .vt .vt__preview-cell { transition: translate 150ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) {
+    .dg .vt .vt__preview-cell, .dg__visibility-item { transition: none; }
+}
+
+/* Column tools and row group headers */
+.dg .vt__group-value:has(.dg__fold) { padding: 0; }
+.dg button.dg__fold, .dg button.dg__row-group {
+    display: flex; align-items: center; gap: 7px; padding: 0 8px; width: 100%; height: 100%;
+    border: none; background: transparent; border-radius: 0; min-height: 0;
+    font: inherit; color: inherit; text-align: left; overflow: hidden;
+}
+.dg button.dg__fold { justify-content: center; }
+.dg button.dg__fold:hover, .dg button.dg__row-group:hover {
+    background: color-mix(in srgb, var(--dg-accent) 10%, transparent);
+}
+.dg button.dg__fold span, .dg button.dg__row-group strong {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 20px;
+}
+.dg :is(.dg__fold, .dg__row-group) svg { flex: 0 0 15px; color: var(--dg-accent); }
+.dg :is(.dg__fold, .dg__row-group)[aria-expanded="true"] svg { transform: rotate(90deg); }
+.dg .vt__data-group > td {
+    border: 0; padding: 0; border-bottom: 1px solid var(--dg-border);
+    background: color-mix(in srgb, var(--dg-accent) 7%, var(--vt-resolved-surface));
+}
+.dg button.dg__row-group { height: 35px; white-space: nowrap; gap: 10px; }
+.dg .dg__row-group small { border-radius: 5px; background: var(--vt-resolved-surface); color: var(--dg-muted); padding: 2px 6px; }
+.dg .dg__row-group span { padding-left: 12px; border-left: 1px solid var(--dg-border); font-variant-numeric: tabular-nums; }
+.dg .vt__cell.dg__bar > .vt__content { background-image: var(--dg-bar); background-repeat:no-repeat; background-size:100% 65%; background-position:center; }
+.dg button.dg__status-action { min-height: 24px; padding: 2px 7px; color: var(--dg-accent); font-size: 11px; }
+.dg__rule, .dg__level { padding: 9px; margin-bottom: 8px; border: 1px solid var(--dg-border); border-radius: 8px; }
+.dg__rule, .dg__batch, .dg__facets { display: flex; flex-direction: column; gap: 8px; min-width:0; }
+.dg__rule > .dg__line > .dg__line { flex-shrink: 0; }
+.dg__batch { border: 0; margin: 0; padding: 0; }
+.dg__dialog .dg__batch input[type="number"] { width: 80px; }
+.dg__actions { margin: 10px 0; }
+.dg__facet-tabs { display: flex; padding: 8px 10px 0; gap: 4px; }
+.dg__facet-tabs button { flex: 1; background: transparent; border-color: transparent; }
+.dg__facet-tabs button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--dg-accent) 10%, transparent);
+    color: var(--dg-accent); border-color: color-mix(in srgb, var(--dg-accent) 40%, transparent);
+}
+.dg__facet-list { max-height: 210px; overflow: auto; scrollbar-width: thin; }
+.dg__facet { display:flex; align-items:center; gap:7px; width:100%; height:30px; box-sizing:border-box;
+    cursor:pointer; padding:0 6px; border-radius:5px; position:absolute; }
+.dg__facet:hover { background:color-mix(in srgb, var(--dg-accent) 10%, transparent); }
+.dg__facet span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.dg__facet small { color:var(--dg-muted); font-variant-numeric:tabular-nums; }
+:is(.dg__filter-popover,.dg__dialog) .dg__facets input[type="checkbox"] {
+    flex:0 0 14px; width:14px; height:14px; min-height:0; padding:0; margin:0; accent-color:var(--dg-accent);
+}
+.dg__values { margin:12px 0; }
+.dg__values summary { cursor:pointer; padding:6px 0; color:var(--dg-accent); }
+.dg__dialog textarea { resize:vertical; }
+.dg__settings-main [role="alert"] { color:var(--color-danger-text,#c43b46); }
+@media (max-width:480px) {
+    .dg__settings-grid { grid-template-columns: minmax(0,1fr); }
+    .dg__rule .dg__line { flex-wrap:wrap; }
+    .dg__rule .dg__line > select { min-width:96px; }
+    .dg__dialog-foot { padding:8px; gap:4px; }
+    .dg__dialog-foot button { font-size:11px; padding-inline:6px; }
+}
+.dg__chart-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; margin:18px 0; }
+.dg__chart-stats > div { display:grid; padding:10px; background:color-mix(in srgb,var(--dg-accent) 6%,var(--dg-panel)); border-radius:8px; }
+.dg__chart-stats strong {font-variant-numeric:tabular-nums; font-size:16px; overflow-wrap:anywhere}
+.dg__chart-stats small,.dg__selection-chart text {color:var(--dg-muted); fill:var(--dg-muted); font-size:12px}
+.dg__selection-chart { display:block; min-width:440px }
+.dg__dialog .vt__summary-value { text-align:right; font-variant-numeric:tabular-nums; }
+.dg .vt__cell .dg__edit {
+    width:100%; min-width:0; max-width:100%; border:1px solid var(--dg-accent); padding:3px 4px;
+    box-sizing:border-box; background:var(--dg-surface); border-radius:4px; color:var(--dg-text); font:inherit;
+}
+.dg .vt__cell .vt__value:has(.dg__edit) { width:100%; }
+.dg__paged {display:flex; flex:1 1 0; min-height:0; min-width:0; flex-direction:column;}
+.dg.dg__page-nav { flex:0 0 auto; flex-flow:row wrap; gap:7px; align-items:center; padding:6px 0; border-top:1px solid var(--dg-border); }

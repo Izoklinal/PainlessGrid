@@ -1,0 +1,232 @@
+/* Standalone table theme. Override --vt-* on the wrapper or a parent. */
+.vt {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    width: 100%;
+    height: min(65vh, 640px);
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overflow-anchor: none;
+    color: var(--vt-text, var(--color-text, #1d2730));
+    background: var(--vt-surface, var(--color-surface, #fff));
+    border: 1px solid var(--vt-border, var(--color-border, #dce1e6));
+    border-radius: var(--vt-radius, 8px);
+    scrollbar-width: thin;
+    scrollbar-color: var(--vt-muted, var(--color-text-muted, #84919b)) transparent;
+    font: inherit;
+    font-size: var(--vt-font-size, 12px);
+    --vt-resolved-surface: var(--vt-surface, var(--color-surface, #fff));
+    --vt-resolved-border: var(--vt-border, var(--color-border, #dce1e6));
+    --vt-resolved-muted: var(--vt-muted, var(--color-text-muted, #697681));
+    --vt-resolved-accent: var(--vt-accent, var(--color-primary, #2563eb));
+}
+
+.vt .vt__table {
+    table-layout: fixed;
+    min-width: 0;
+    max-width: none;
+    border-collapse: separate;
+    border-spacing: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.vt :is(.vt__cell, .vt__header, .vt__column-gap) {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-right: 1px solid var(--vt-resolved-border);
+    border-bottom: 1px solid var(--vt-resolved-border);
+    vertical-align: middle;
+    white-space: nowrap;
+    background: var(--vt-row-background, var(--vt-resolved-surface));
+}
+
+.vt .vt__header {
+    height: var(--vt-header-height);
+    color: var(--vt-header-text, var(--vt-resolved-muted));
+    background: var(--vt-header-background, color-mix(in srgb, var(--vt-resolved-surface) 94%, var(--vt-resolved-muted)));
+    font-size: var(--vt-header-font-size, 11px);
+    font-weight: 650;
+}
+
+.vt .vt__table--sticky-header thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+}
+
+.vt .vt__cell {
+    height: var(--vt-row-height);
+}
+
+.vt .vt__content {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    gap: var(--vt-content-gap, 6px);
+    min-width: 0;
+    height: calc(var(--vt-row-height) - 1px);
+    padding: 0 var(--vt-cell-padding, 10px);
+    overflow: hidden;
+}
+
+.vt .vt__header .vt__content {
+    height: calc(var(--vt-header-height) - 1px);
+}
+
+.vt .vt__content--left { justify-content: flex-start; text-align: left; }
+.vt .vt__content--center { justify-content: center; text-align: center; }
+.vt .vt__content--right { justify-content: flex-end; text-align: right; }
+
+.vt .vt__value {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: var(--vt-line-height, 1.25);
+}
+
+.vt .vt__row--striped {
+    --vt-row-background: var(--vt-stripe-background, color-mix(in srgb, var(--vt-resolved-surface) 97%, var(--vt-resolved-muted)));
+}
+
+.vt .vt__row--clickable { cursor: pointer; }
+.vt .vt__row:focus-visible { outline: 2px solid var(--vt-resolved-accent); outline-offset: -2px; }
+
+.vt .vt__row:hover > .vt__cell {
+    background-image: linear-gradient(var(--vt-hover-color, color-mix(in srgb, var(--vt-resolved-accent) 9%, transparent)), var(--vt-hover-color, color-mix(in srgb, var(--vt-resolved-accent) 9%, transparent)));
+}
+
+.vt :is(.vt__cell, .vt__header).vt__pinned {
+    position: sticky;
+    z-index: 2;
+}
+
+.vt .vt__table--sticky-header thead .vt__pinned { z-index: 6; }
+.vt .vt__pinned--left.vt__pin-edge { border-right: var(--vt-pin-border-size, 2px) solid var(--vt-pin-border, var(--vt-resolved-muted)); }
+.vt .vt__pinned--right.vt__pin-edge { box-shadow: inset var(--vt-pin-border-size, 2px) 0 var(--vt-pin-border, var(--vt-resolved-muted)); }
+
+.vt .vt__column-gap {
+    padding: 0;
+    border-right: 0;
+    pointer-events: none;
+}
+.vt thead .vt__column-gap { background: var(--vt-header-background, var(--vt-resolved-surface)); }
+
+.vt .vt__row-spacer > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    line-height: 0;
+    font-size: 0;
+    background: transparent;
+    pointer-events: none;
+}
+
+.vt .vt__expander {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 22px;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--vt-resolved-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.vt .vt__expander:focus-visible { outline: 2px solid var(--vt-resolved-accent); }
+.vt .vt__chevron { display: grid; place-items: center; width: 16px; height: 16px; line-height: 1; transition: transform 160ms ease; }
+.vt .vt__chevron--expanded { transform: rotate(90deg); }
+
+.vt .vt__empty {
+    display: grid;
+    min-height: 110px;
+    place-items: center;
+    padding: 20px;
+    color: var(--vt-resolved-muted);
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vt .vt__chevron { transition: none; }
+}
+
+/* Optional group and filter bands remain part of the virtual column layout. */
+.vt :is(.vt__group-header, .vt__filter) {
+    box-sizing: border-box;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+    border-right: 1px solid var(--vt-resolved-border);
+    border-bottom: 1px solid var(--vt-resolved-border);
+    background: var(--vt-header-background, color-mix(in srgb, var(--vt-resolved-surface) 94%, var(--vt-resolved-muted)));
+    color: var(--vt-header-text, var(--vt-resolved-muted));
+    overflow: hidden;
+    white-space: nowrap;
+}
+.vt .vt__group-header { height: var(--vt-group-height); font-size: 11px; }
+.vt .vt__group-value {
+    box-sizing: border-box;
+    height: calc(var(--vt-group-height) - 1px);
+    padding: 5px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+}
+.vt .vt__filter { height: var(--vt-filter-height); }
+.vt .vt__filter-content {
+    box-sizing: border-box;
+    height: calc(var(--vt-filter-height) - 1px);
+    padding: 3px 4px;
+    overflow: hidden;
+}
+.vt :is(.vt__group-row, .vt__filter-row) .vt__pinned { position: sticky; z-index: 2; }
+.vt .vt__table--sticky-header .vt__group-row th { top: 0; z-index: 7; }
+.vt .vt__table--sticky-header .vt__leaf-row th { top: var(--vt-group-height, 0px); z-index: 5; }
+.vt .vt__table--sticky-header .vt__filter-row th { top: calc(var(--vt-group-height, 0px) + var(--vt-header-height)); z-index: 4; }
+.vt .vt__table--sticky-header .vt__group-row .vt__pinned { z-index: 10; }
+.vt .vt__table--sticky-header .vt__leaf-row .vt__pinned { z-index: 9; }
+.vt .vt__table--sticky-header .vt__filter-row .vt__pinned { z-index: 8; }
+.vt .vt__header { position: relative; }
+.vt .vt__header .vt__value { width: 100%; }
+.vt .vt__empty-cell { padding: 0; border: 0; }
+.vt .vt__summary-row th {
+    height: var(--vt-summary-height);
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--vt-resolved-surface) 88%, var(--vt-resolved-accent));
+    color: var(--vt-text, var(--color-text, inherit));
+    font-weight: 700;
+    padding: 0;
+    border-bottom: 2px solid var(--vt-resolved-accent);
+    border-right: 1px solid var(--vt-resolved-border);
+}
+.vt .vt__summary-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 5px; }
+.vt .vt__summary-row .vt__pinned { position: sticky; z-index: 2; }
+.vt .vt__table--sticky-header .vt__summary-row th {
+    top: calc(var(--vt-group-height, 0px) + var(--vt-header-height) + var(--vt-filter-height, 0px));
+    z-index: 3;
+}
+.vt .vt__table--sticky-header .vt__summary-row .vt__pinned { z-index: 8; }
+
+/* Only the current drag preview translates the mounted cells. Removing this
+   class on commit snaps to the identical new layout without a second tween. */
+.vt .vt__preview-cell {
+    translate: var(--vt-preview-x, 0px) 0;
+    transition: translate 150ms cubic-bezier(.2,.8,.2,1);
+}
+.vt .vt__preview-source { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+    .vt .vt__preview-cell { transition: none; }
+}
