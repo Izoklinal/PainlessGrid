@@ -10,6 +10,7 @@ import { VirtualTable } from './VirtualTable.js';
 import { labelOf, useGridData } from './useGridData.js';
 import { useGridEditing } from './useGridEditing.js';
 import { useAutoSize } from './useAutoSize.js';
+import { setAllGroupTotals } from './engine/groups.js';
 import { foldColumns, toggleGroup } from './engine/columns.js';
 import { buildColumnModel } from './model.js';
 import type { RowId, RowPinSide } from './model.js';
@@ -25,6 +26,7 @@ import { GridSettings } from './GridSettings.js';
 import { FilterPopover } from './FilterPopover.js';
 import { captureColumn, ColumnDragPreview } from './ColumnDragPreview.js';
 import type { ColumnSnapshot } from './ColumnDragPreview.js';
+import { GridContextMenu } from './GridContextMenu.js';
 import { GridIcon } from './GridIcon.js';
 import { resizeEdge, dragStarted, columnAtPoint, columnPreviewOffsets } from './headerGestures.js';
 import { downloadXlsx } from './xlsx.js';
@@ -78,11 +80,11 @@ function nextSort(sort: SortRule[], id: string, multi: boolean): SortRule[] {
 }
 
 interface DialogState { revision: number; selectedId?: string; rowKey?: string; initialTab?: string }
-interface MenuState { x: number; y: number; items: readonly GridMenuItem[]; columnId?: string; rowKey?: string }
+interface MenuState { x: number; y: number; items: readonly GridMenuItem[]; columnId?: string; rowKey?: string; summary?: boolean }
 function menuPosition(x: number, y: number) {
-    return { x: Math.max(4, Math.min(window.innerWidth - 288, x)), y: Math.max(4, Math.min(window.innerHeight - 440, y)) };
+    return { x: Math.max(4, Math.min(window.innerWidth - 208, x)), y: Math.max(4, Math.min(window.innerHeight - 8, y)) };
 }
-interface DragState { pointerId: number; anchor: CellCoordinate; x: number; y: number }
+interface DragState { summary?: boolean; pointerId: number; anchor: CellCoordinate; x: number; y: number }
 interface HeaderDrag {
     pointerId: number; sourceId: string; label: string;
     startX: number; startY: number; active: boolean;
@@ -97,8 +99,8 @@ export function DataGrid<T, P = undefined>({
     state: controlledState, defaultState, onStateChange, storageKey, gridRef,
     settingsTabs, settingsDefaultTab, showSettingsButton = false, settingsPortalTarget,
     gridClassName, showToolbar: _showToolbar, selectable = true, sortChildren = true,
-    showExpanderColumn = Boolean(getChildren), totalScope = 'roots', getSummaryRows,
-    exportFilename = 'table.xlsx', onExport, getContextMenuItems, onEdit,
+    showExpanderColumn = Boolean(getChildren), totalScope = 'roots', getSummaryRows, getGroupSummaryRows,
+    managedFormulas, exportFilename = 'table.xlsx', onExport, getContextMenuItems, onEdit,
     onSelectionChange, onViewportChange, containerProps, expandOnRowClick,
     expanderColumnId: _legacyExpanderColumnId, ...tableProps
 }: DataGridProps<T, P>) {
@@ -140,8 +142,8 @@ export function DataGrid<T, P = undefined>({
 
     const { columns, configured, effective, foldable, visibleColumns, view, effectiveHeight, filteredCanExpand,
         linearRows, layout, rowSignature, totals, styles, displayTotal, facets, filteredRows, levels, expandAllGroups,
-        renderGroupRow, formulas, sourceChildren } = useGridData<T,P>({
-        rows, columns: baseColumns, getRowId, state, sortChildren, expanded, totalScope, rowHeight, queryMode, customSummary: Boolean(getSummaryRows),
+        renderGroupRow, groupSummaryCells, expandedGroupSummaries, toggleGroupSummary, formulas, sourceChildren, decorateSummary, previewFormula } = useGridData<T,P>({
+        rows, columns: baseColumns, getRowId, state, managedFormulas, sortChildren, expanded, totalScope, rowHeight, queryMode, customSummary: Boolean(getSummaryRows), getGroupSummaryRows, change,
         ...(getChildren ? {getChildren} : {}), ...(canExpand ? {canExpand} : {}),
     });
     const pivotRows = useCallback(() => scopedRows(view.rows,view,sourceChildren,totalScope),[view,sourceChildren,totalScope]);
@@ -173,9 +175,75 @@ export function DataGrid<T, P = undefined>({
 
     const layoutColumns = useMemo(() => [...utilityColumns, ...effective], [utilityColumns, effective]);
 
+    const [expandedSummaries, setExpandedSummaries] = useState<ReadonlySet<string>>(() => new Set());
+    const summaryNodes = useMemo<readonly GridSummaryRow[]>(() => !state.showTotals ? [] : getSummaryRows
+        ? decorateSummary(getSummaryRows({ roots: view.rows, getRows: pivotRows }),totals) : [{
+            id: 'legacy', label: 'Итог', getValue: id => totals.get(id),
+            renderCell: id => {
+                const formatted = displayTotal(id, totals.get(id));
+                return id === visibleColumns[0]?.id ? 'Итог' + (formatted ? ' · ' + formatted : '') : formatted;
+            },
+        }], [state.showTotals, getSummaryRows, view.rows, pivotRows, totals, displayTotal, visibleColumns, decorateSummary]);
+    const overallRows = useMemo(() => {
+        const result: {node: GridSummaryRow; depth: number}[] = [], seen = new Set<string>();
+        function visit(nodes: readonly GridSummaryRow[], depth: number) {
+            for (const node of nodes) {
+                if (seen.has(node.id)) throw new Error('DataGrid: duplicate summary id: ' + node.id);
+                seen.add(node.id);
+                result.push({node,depth});
+                if (expandedSummaries.has(node.id) && node.children) visit(node.children, depth+1);
+            }
+        }
+        visit(summaryNodes,0);
+        return result;
+    }, [summaryNodes, expandedSummaries]);
+    const renderSummary = (node: GridSummaryRow, id: string, depth: number, expanded: boolean, toggle: () => void, group = false) => {
+        const expander = node.children?.length ? <button type="button" className="vt__expander dg__summary-expander"
+            aria-label={(expanded ? 'Свернуть ' : 'Раскрыть ') + (group ? 'итог группы' : node.label)}
+            aria-expanded={expanded} onClick={toggle}><span className={expanded ? 'vt__chevron vt__chevron--expanded' : 'vt__chevron'}><GridIcon name="chevron" /></span></button> : null;
+        if (showExpanderColumn && id === expanderId) return expander;
+        if (id === numberId) return null;
+        const content = node.renderCell(id);
+        if (id === visibleColumns[0]?.id) return <div className="dg__summary-label" style={{paddingInlineStart:depth * 10}}>
+            {!showExpanderColumn && expander}{content ?? node.label}</div>;
+        return content;
+    };
+    const customSummaryRows = overallRows.map(({node,depth}) => ({
+        id: node.id, ...(node.height === undefined ? {} : {height:node.height}),
+        renderCell: (column: VirtualColumn<T,P>) => renderSummary(node,column.id,depth,expandedSummaries.has(node.id),() => setExpandedSummaries(previous => {
+            const next = new Set(previous);
+            if (!next.delete(node.id)) next.add(node.id);
+            return next;
+        })),
+    }));
+    const renderGroupSummaryCell = (position: import('./model.js').GroupSummaryPosition, column: VirtualColumn<T,P>) => {
+        const node = groupSummaryCells.get(position.id);
+        return node && renderSummary(node,column.id,0,expandedGroupSummaries.has(position.id),() => toggleGroupSummary(position.id),true);
+    };
+    const summaryRows = useMemo(() => [
+        ...overallRows.map(({node}) => ({key:'overall:'+node.id,node})),
+        ...layout.positions.flatMap(position => {
+            if (!('kind' in position) || position.kind !== 'group-summary') return [];
+            const node = groupSummaryCells.get(position.id);
+            return node ? [{key:'group:'+position.id,node}] : [];
+        }),
+    ], [overallRows, layout, groupSummaryCells]);
+    const summarySignature = JSON.stringify(summaryRows.map(row=>row.key));
+    const summaryIndexes = useMemo(() => new Map(summaryRows.map((row,i)=>[row.key,i])),[summaryRows]);
+    const summaryColumns = useMemo(() => visibleColumns.map(c => ({
+        id:c.id, width:c.width, label:labelOf(c),
+        getValue:(row: typeof summaryRows[number]) => row.node.getValue?.(c.id),
+    })), [visibleColumns]);
+    const [summarySelection, setSummarySelection] = useState<Selection | null>(null);
+    const summaryRef = useRef<Selection | null>(null);
+    const [summaryChart, setSummaryChart] = useState<Selection | null>(null);
+    const clearSummary = useCallback(() => {
+        summaryRef.current = null; setSummarySelection(null);
+    }, []);
     const [selection, setSelectionState] = useState<Selection | null>(null);
     const selectionRef = useRef<Selection | null>(null);
     const select = useCallback((next: Selection | null) => {
+        if (next) clearSummary();
         const previous = selectionRef.current;
         if (previous && next && previous.anchor.row === next.anchor.row && previous.anchor.column === next.anchor.column &&
             previous.focus.row === next.focus.row && previous.focus.column === next.focus.column) return;
@@ -183,15 +251,26 @@ export function DataGrid<T, P = undefined>({
         selectionRef.current = next;
         setSelectionState(next);
         onSelectionChange?.(next);
-    }, [onSelectionChange]);
+    }, [onSelectionChange, clearSummary]);
+    const selectSummary = useCallback((next: Selection | null) => {
+        const previous = summaryRef.current;
+        if (previous && next && previous.anchor.row === next.anchor.row && previous.anchor.column === next.anchor.column &&
+            previous.focus.row === next.focus.row && previous.focus.column === next.focus.column) return;
+        if (next) select(null);
+        summaryRef.current = next; setSummarySelection(next);
+    }, [select]);
+    const clearSelections = useCallback(() => { select(null); clearSummary(); }, [select,clearSummary]);
     const columnSignature = useMemo(() => JSON.stringify(visibleColumns.map(c => c.id)), [visibleColumns]);
     // Selection coordinates are in the filtered/sorted/expanded logical grid;
     // reset after changes that rearrange rows or columns, not after resizing.
-    useEffect(() => { select(null); setChart(null); }, [rowSignature, columnSignature, selectable]);
+    useEffect(() => { clearSelections(); setChart(null); setSummaryChart(null); }, [rowSignature, columnSignature, selectable]);
+    useEffect(() => { clearSummary(); setSummaryChart(null); }, [summarySignature]);
 
     const deferredSelection = useDeferredValue(selection);
-    const stats = useMemo(() => selectionStats(linearRows, visibleColumns, deferredSelection),
-        [linearRows, visibleColumns, deferredSelection]);
+    const deferredSummary = useDeferredValue(summarySelection);
+    const dataStats = useMemo(() => selectionStats(linearRows, visibleColumns, deferredSelection), [linearRows, visibleColumns, deferredSelection]);
+    const summaryStats = useMemo(() => selectionStats(summaryRows, summaryColumns, deferredSummary), [summaryRows, summaryColumns, deferredSummary]);
+    const stats = summarySelection ? summaryStats : dataStats;
 
     const [dialog, setDialog] = useState<DialogState | null>(null);
     const [menu, setMenu] = useState<MenuState | null>(null);
@@ -235,7 +314,12 @@ export function DataGrid<T, P = undefined>({
             setNotice('Скопировано');
         } catch { setNotice('Не удалось скопировать. Попробуйте Ctrl+C.'); }
     }, [linearRows, visibleColumns]);
-    const copySelection = useCallback(() => copyRange(selectionRef.current), [copyRange]);
+    const copySummary = useCallback(async (range: Selection | null) => {
+        if (!range) return;
+        try { await clipboard(selectionTsv(summaryRows,summaryColumns,range)); setNotice('Скопировано'); }
+        catch { setNotice('Не удалось скопировать. Попробуйте Ctrl+C.'); }
+    },[summaryRows,summaryColumns]);
+    const copySelection = useCallback(() => summaryRef.current ? copySummary(summaryRef.current) : copyRange(selectionRef.current), [copyRange,copySummary]);
 
     const exportFiltered = useCallback(async () => {
         if (exporting) return;
@@ -279,14 +363,15 @@ export function DataGrid<T, P = undefined>({
         scrollToRow: (id, align) => virtualRef.current?.scrollToRow(id, align),
         scrollToColumn: (id, align) => virtualRef.current?.scrollToColumn(id, align),
         getState: () => stateRef.current, autoSizeColumns, setGroupBy, expandAllGroups,
-        clearSelection: () => select(null),
+        setAllGroupTotals: enabled => change(s => setAllGroupTotals(s, enabled)),
+        clearSelection: clearSelections,
         pinRow, clearRowPins,
         copySelection,
         exportFiltered,
         openSettings: columnId => openSettings(columnId),
         openSettingsTab: tabId => openSettings(undefined, undefined, tabId),
         closeSettings,
-    }), [select, copySelection, exportFiltered, openSettings, closeSettings, autoSizeColumns, setGroupBy, expandAllGroups, pinRow, clearRowPins]);
+    }), [select, clearSelections, copySelection, exportFiltered, openSettings, closeSettings, autoSizeColumns, setGroupBy, expandAllGroups, pinRow, clearRowPins, change]);
 
     const dragging = useRef<DragState | null>(null);
     const resizing = useRef<ResizeState | null>(null);
@@ -337,6 +422,41 @@ export function DataGrid<T, P = undefined>({
         virtualRef.current?.getElement()?.focus({ preventScroll: true });
     }, [selectable, select]);
 
+    const startSummarySelection = (event: PointerEvent<HTMLTableCellElement>, row: number, column: number) => {
+        if (!selectable || event.button !== 0 || interactive(event.target)) return;
+        event.preventDefault();
+        const point = {row,column};
+        const anchor = event.shiftKey && summaryRef.current ? summaryRef.current.anchor : point;
+        selectSummary({anchor,focus:point});
+        dragging.current = {summary:true,pointerId:event.pointerId,anchor,x:event.clientX,y:event.clientY};
+        virtualRef.current?.getElement()?.focus({preventScroll:true});
+    };
+    const getSummaryCellProps = (id: string, column: VirtualColumn<T,P>, kind: 'overall' | 'group') => {
+        const row = summaryIndexes.get(kind+':'+id), col = dataIndexes.get(column.id);
+        if (!selectable || row === undefined || col === undefined) return {};
+        const selected = containsCell(summarySelection,row,col);
+        const point = {row,column:col};
+        return {
+            'data-dg-summary-row':row, 'data-dg-column':col,
+            className: [selected && 'dg__selected', selected && summarySelection?.anchor.row===row && summarySelection.anchor.column===col && 'dg__anchor'].filter(Boolean).join(' '),
+            onPointerDown: (event: PointerEvent<HTMLTableCellElement>) => startSummarySelection(event,row,col),
+            onContextMenu: (event: MouseEvent<HTMLTableCellElement>) => {
+                if (interactive(event.target)) return;
+                event.preventDefault(); event.stopPropagation(); setFilterPopup(null);
+                const single = {anchor:point,focus:point};
+                const range = containsCell(summaryRef.current,row,col) ? summaryRef.current! : single;
+                selectSummary(range);
+                const focus = () => virtualRef.current?.getElement()?.focus({preventScroll:true});
+                setMenu({...menuPosition(event.clientX,event.clientY),summary:true,columnId:column.id,items:[
+                    {id:'copy-cell',group:'Копирование',label:'Копировать ячейку',onSelect:()=>copySummary(single)},
+                    {id:'copy-range',group:'Копирование',label:'Копировать выделение',onSelect:()=>copySummary(range)},
+                    {id:'chart',group:'Данные',label:'Построить график',onSelect:()=>setSummaryChart(range)},
+                    {id:'select-row',group:'Строка',label:'Выделить всю строку',onSelect:()=>{selectSummary(rowSelection(row,summaryRows.length,visibleColumns.length));focus();}},
+                    {id:'select-column',group:'Колонка',label:'Выделить весь столбец',onSelect:()=>{selectSummary(columnSelection(col,summaryRows.length,visibleColumns.length));focus();}},
+                ]});
+            },
+        };
+    };
     // Global pointer tracking allows dragging beyond the current virtual window
     // and resizing even if a header temporarily leaves that window.
     useEffect(() => {
@@ -392,15 +512,15 @@ export function DataGrid<T, P = undefined>({
                     ? -Math.min(28, Math.max(0, (min + 24 - p) / 3))
                     : p > max - 24 ? Math.min(28, Math.max(0, (p - max + 24) / 3)) : 0;
                 const dx = speed(drag.x, rect.left, rect.left + element.clientWidth);
-                const dy = speed(drag.y, bodyTop, rect.top + element.clientHeight);
+                const dy = drag.summary && drag.y < bodyTop ? 0 : speed(drag.y, bodyTop, rect.top + element.clientHeight);
                 if (dx || dy) element.scrollBy(dx, dy);
-                if (element.clientHeight > 0 && element.clientWidth > 0 && bodyTop < rect.top + element.clientHeight) {
+                if (element.clientHeight > 0 && element.clientWidth > 0 && (drag.summary || bodyTop < rect.top + element.clientHeight)) {
                     const x = Math.max(rect.left + 2, Math.min(rect.left + element.clientWidth - 2, drag.x));
-                    const y = Math.max(bodyTop + 1, Math.min(rect.top + element.clientHeight - 2, drag.y));
-                    const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-dg-row][data-dg-column]');
+                    const y = Math.max((drag.summary ? rect.top : bodyTop) + 1, Math.min(rect.top + element.clientHeight - 2, drag.y));
+                    const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>(drag.summary ? '[data-dg-summary-row][data-dg-column]' : '[data-dg-row][data-dg-column]');
                     if (cell && element.contains(cell)) {
-                        const row = Number(cell.dataset.dgRow), column = Number(cell.dataset.dgColumn);
-                        if (Number.isInteger(row) && Number.isInteger(column)) select({ anchor: drag.anchor, focus: { row, column } });
+                        const row = Number(drag.summary ? cell.dataset.dgSummaryRow : cell.dataset.dgRow), column = Number(cell.dataset.dgColumn);
+                        if (Number.isInteger(row) && Number.isInteger(column)) (drag.summary ? selectSummary : select)({ anchor: drag.anchor, focus: { row, column } });
                     }
                 }
                 frame = requestAnimationFrame(tick);
@@ -469,7 +589,7 @@ export function DataGrid<T, P = undefined>({
             if (frame) cancelAnimationFrame(frame);
             if (headerFrame) cancelAnimationFrame(headerFrame);
         };
-    }, [change, select, move, layoutColumns, dataIndexes, minScrollableWidth]);
+    }, [change, select, selectSummary, move, layoutColumns, dataIndexes, minScrollableWidth]);
 
     const openCellMenu = useCallback((event: MouseEvent<HTMLTableCellElement>, row: T, rowIndex: number, columnIndex: number, column: GridColumn<T, P>) => {
         event.preventDefault();
@@ -489,12 +609,12 @@ export function DataGrid<T, P = undefined>({
         const items: GridMenuItem[] = [
             { id: 'copy-cell', group: 'Копирование', label: 'Копировать ячейку', onSelect: () => copyRange(single) },
             { id: 'copy-range', group: 'Копирование', label: 'Копировать выделение', onSelect: () => copyRange(range) },
-            { id:'chart', group:'Выделение', label:'Построить график', disabled:!selectable, onSelect: () => setChart(range) },
-            { id: 'select-row', group: 'Выделение', label: 'Выделить всю строку', disabled: !selectable, onSelect: () => {
+            { id:'chart', group:'Данные', label:'Построить график', disabled:!selectable, onSelect: () => setChart(range) },
+            { id: 'select-row', group: 'Строка', label: 'Выделить всю строку', disabled: !selectable, onSelect: () => {
                 select(rowSelection(rowIndex, linearRows.length, visibleColumns.length));
                 virtualRef.current?.getElement()?.focus({ preventScroll: true });
             } },
-            { id: 'select-column', group: 'Выделение', label: 'Выделить весь столбец', disabled: !selectable, onSelect: () => {
+            { id: 'select-column', group: 'Колонка', label: 'Выделить весь столбец', disabled: !selectable, onSelect: () => {
                 select(columnSelection(columnIndex, linearRows.length, visibleColumns.length));
                 virtualRef.current?.getElement()?.focus({ preventScroll: true });
             } },
@@ -680,50 +800,6 @@ export function DataGrid<T, P = undefined>({
     }), [effective, state.filters, state.sort, state.columns, selectable, selection, change, openTableMenu, startSelection, openCellMenu, beginResize, resizeColumnId, resizeHoverId, dragSourceId, dragTargetId, dragAfter, dataIndexes, openFilter, styles, autoSizeColumns, startEdit, renderEdit]);
 
     const renderedColumns = useMemo(() => [...utilityColumns, ...decorated], [utilityColumns, decorated]);
-    const summary = useMemo(() => state.showTotals && !getSummaryRows ? {
-        renderCell: (column: VirtualColumn<T, P>) => {
-            if (column.id === numberId || column.id === expanderId) return null;
-            const value = totals.get(column.id);
-            const formatted = displayTotal(column.id,value);
-            if (column.id === visibleColumns[0]?.id) return <span className="dg__total-label">Итог{formatted ? ' · ' + formatted : ''}</span>;
-            return <span title={formatted}>{formatted}</span>;
-        },
-    } : undefined, [state.showTotals, totals, numberId, expanderId, visibleColumns, displayTotal, getSummaryRows]);
-    const [expandedSummaries, setExpandedSummaries] = useState<ReadonlySet<string>>(() => new Set());
-    const summaryNodes = useMemo(() => state.showTotals && getSummaryRows
-        ? getSummaryRows({ roots: view.rows, getRows: pivotRows }) : [], [state.showTotals, getSummaryRows, view.rows, pivotRows]);
-    const customSummaryRows = useMemo(() => {
-        const result: import('./types.js').VirtualSummaryRow<T,P>[] = [];
-        const seen = new Set<string>();
-        const first = visibleColumns[0]?.id;
-        function visit(nodes: readonly GridSummaryRow[], depth: number) {
-            for (const node of nodes) {
-                if (seen.has(node.id)) throw new Error('DataGrid: duplicate summary id: ' + node.id);
-                seen.add(node.id);
-                const expanded = expandedSummaries.has(node.id);
-                const hasChildren = Boolean(node.children?.length);
-                const toggle = () => setExpandedSummaries(previous => {
-                    const next = new Set(previous);
-                    if (!next.delete(node.id)) next.add(node.id);
-                    return next;
-                });
-                const expander = hasChildren ? <button type="button" className="vt__expander dg__summary-expander"
-                    aria-label={(expanded ? 'Свернуть ' : 'Раскрыть ') + node.label}
-                    aria-expanded={expanded} onClick={toggle}><span className={expanded ? 'vt__chevron vt__chevron--expanded' : 'vt__chevron'}><GridIcon name="chevron" /></span></button> : null;
-                result.push({ id: node.id, ...(node.height === undefined ? {} : {height:node.height}), renderCell: column => {
-                    if (showExpanderColumn && column.id === expanderId) return expander;
-                    if (column.id === numberId) return null;
-                    const content = node.renderCell(column.id);
-                    if (column.id === first) return <div className="dg__summary-label" style={{paddingInlineStart:depth * 10}}>
-                        {!showExpanderColumn && expander}{content ?? node.label}</div>;
-                    return content;
-                } });
-                if (expanded && node.children) visit(node.children, depth + 1);
-            }
-        }
-        visit(summaryNodes, 0);
-        return result;
-    }, [summaryNodes, expandedSummaries, showExpanderColumn, expanderId, numberId, visibleColumns]);
     const popupColumn = filterPopup ? effective.find(c => c.id === filterPopup.id && !c.hidden) : undefined;
 
     const getPresentationRowProps = useCallback<NonNullable<DataGridProps<T, P>['getRowProps']>>(context => {
@@ -736,6 +812,24 @@ export function DataGrid<T, P = undefined>({
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         containerProps?.onKeyDown?.(event);
         if (event.defaultPrevented || !selectable || interactive(event.target)) return;
+        if (summaryRef.current) {
+            const current = summaryRef.current;
+            if (event.key === 'Escape') { clearSelections(); return; }
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+                event.preventDefault();
+                selectSummary({anchor:{row:0,column:0},focus:{row:summaryRows.length-1,column:visibleColumns.length-1}});
+                return;
+            }
+            const delta = ({ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]} as Record<string,number[]>)[event.key];
+            if (delta && summaryRows.length && visibleColumns.length) {
+                event.preventDefault();
+                const point = {row:Math.max(0,Math.min(summaryRows.length-1,current.focus.row+delta[0])),
+                    column:Math.max(0,Math.min(visibleColumns.length-1,current.focus.column+delta[1]))};
+                selectSummary({anchor:event.shiftKey?current.anchor:point,focus:point});
+                virtualRef.current?.scrollToColumn(visibleColumns[point.column].id);
+            }
+            return;
+        }
         if (editKey(event)) return;
         const current = selectionRef.current;
         if (event.key === 'Escape') { select(null); return; }
@@ -761,13 +855,13 @@ export function DataGrid<T, P = undefined>({
         onKeyDown,
         onPaste: event => {
             containerProps?.onPaste?.(event);
-            if (!event.defaultPrevented && selectable && !interactive(event.target)) pasteEdit(event);
+            if (!event.defaultPrevented && selectable && !interactive(event.target)) { if (summaryRef.current) event.preventDefault(); else pasteEdit(event); }
         },
         onCopy: event => {
             containerProps?.onCopy?.(event);
-            if (!event.defaultPrevented && selectable && selectionRef.current && !interactive(event.target)) {
+            if (!event.defaultPrevented && selectable && (selectionRef.current || summaryRef.current) && !interactive(event.target)) {
                 event.preventDefault();
-                event.clipboardData.setData('text/plain', selectionTsv(linearRows, visibleColumns, selectionRef.current));
+                event.clipboardData.setData('text/plain', summaryRef.current ? selectionTsv(summaryRows,summaryColumns,summaryRef.current) : selectionTsv(linearRows, visibleColumns, selectionRef.current));
                 setNotice('Скопировано');
             }
         },
@@ -793,7 +887,7 @@ export function DataGrid<T, P = undefined>({
                 disabled: side === null && !own(state.rowPins ?? {}, menu.rowKey!),
                 onSelect: () => change(s => pinGridRow(s, menu.rowKey!, side)),
             })) : []),
-            ...(target && !menu.rowKey ? [
+            ...(target && !menu.rowKey && !menu.summary ? [
                 ...(target.resizable !== false && (target.getValue || target.getAutoSizeText) ? [
                     { id:'fit', group:'Колонка', label:'Подобрать ширину', onSelect:() => autoSizeColumns([target.id]) }
                 ] : []),
@@ -805,16 +899,23 @@ export function DataGrid<T, P = undefined>({
                 }] : []),
                 ...(target.getValue ? [{id:'format', group:'Колонка', label:'Условное форматирование', onSelect:() => openSettings(target.id,undefined,'format')}] : []),
             ] : []),
+            ...(levels.length ? [
+                { id: 'collapse-groups', group: 'Группа', label: 'Свернуть все группы', onSelect: () => expandAllGroups(false) },
+                { id: 'expand-groups', group: 'Группа', label: 'Раскрыть все группы', onSelect: () => expandAllGroups(true) },
+                { id: 'reset-group-filters', group: 'Группа', label: 'Сбросить фильтры групп', disabled: !(state.groupFilters??[]).length, onSelect: () => change(s=>({...s,groupFilters:[]})) },
+                { id: 'hide-group-totals', group: 'Группа', label: 'Скрыть все итоги', onSelect: () => change(s => setAllGroupTotals(s, false)) },
+                { id: 'show-group-totals', group: 'Группа', label: 'Показать все итоги', onSelect: () => change(s => setAllGroupTotals(s, true)) },
+            ] : []),
             { id: 'reset-filters', group: 'Данные', label: 'Сбросить фильтры',
-                disabled: !view.activeFilters, onSelect: () => change(s => ({ ...s, filters: {}, search:'' })) },
+                disabled: !view.activeFilters, onSelect: () => change(s => ({ ...s, filters: {}, groupFilters: [], search:'' })) },
             { id: 'reset-sort', group: 'Данные', label: 'Сбросить сортировки',
                 disabled: !state.sort.length, onSelect: () => change(s => ({ ...s, sort: [] })) },
-            ...(!menu.rowKey && columnIndex !== undefined ? [{
-                id: 'select-header-column', group: 'Выделение', label: 'Выделить весь столбец', disabled: !selectable || !linearRows.length,
+            ...(!menu.rowKey && !menu.summary && columnIndex !== undefined ? [{
+                id: 'select-header-column', group: 'Колонка', label: 'Выделить весь столбец', disabled: !selectable || !linearRows.length,
                 onSelect: () => { select(columnSelection(columnIndex, linearRows.length, visibleColumns.length)); focusViewport(); },
             }] : []),
             ...menu.items,
-            { id: 'export', group: 'Экспорт', label: exporting ? 'Экспорт…' : queryMode==='manual' && !onExport ? 'Выгрузить страницу в Excel' : 'Выгрузить в Excel', disabled: exporting, onSelect: exportFiltered },
+            { id: 'export', group: 'Данные', label: exporting ? 'Экспорт…' : queryMode==='manual' && !onExport ? 'Выгрузить страницу в Excel' : 'Выгрузить в Excel', disabled: exporting, onSelect: exportFiltered },
         ];
         const groups = new Map<string, GridMenuItem[]>();
         for (const item of items) {
@@ -822,7 +923,7 @@ export function DataGrid<T, P = undefined>({
             if (!groups.has(group)) groups.set(group, []);
             groups.get(group)!.push(item);
         }
-        return [...groups];
+        return [...groups].sort(([a],[b]) => { const order = ['Таблица','Данные','Группа','Строка','Колонка','Копирование']; return (order.includes(a)?order.indexOf(a):99)-(order.includes(b)?order.indexOf(b):99); });
     })();
     return (
         <div className={['dg', selectable && 'dg--selectable', gridClassName].filter(Boolean).join(' ')}>
@@ -833,10 +934,11 @@ export function DataGrid<T, P = undefined>({
                 rows={view.rows}
                 rowLayout={layout}
                 renderGroupRow={renderGroupRow}
+                renderGroupSummaryCell={renderGroupSummaryCell}
                 renderColumnGroup={renderColumnGroup}
                 columns={renderedColumns}
                 {...(showExpanderColumn ? { expanderColumnId: expanderId, indentSize: 0 } : _legacyExpanderColumnId ? { expanderColumnId: _legacyExpanderColumnId } : {})}
-                summary={summary}
+                getSummaryCellProps={getSummaryCellProps}
                 summaryRows={customSummaryRows}
                 rowPins={state.rowPins}
                 columnPreview={columnPreview}
@@ -858,10 +960,12 @@ export function DataGrid<T, P = undefined>({
                 {queryMode==='manual' && <span className="dg__muted">Итоги и группы в пределах страницы</span>}
                 <span>Столбцов: {numberFormat.format(visibleColumns.length)}</span>
                 {saving && <span>Сохранение…</span>}
-                {!!levels.length && <button type="button" className="dg__status-action" onClick={() => openSettings(undefined,undefined,'groups')}>Группировка · {levels.length}</button>}
+                {!!levels.length && <>
+                    <button type="button" className="dg__status-action" onClick={() => openSettings(undefined,undefined,'groups')}>Группировка · {levels.length}</button>
+                </>}
                 {view.activeFilters > 0 && <button type="button" className="dg__status-action" onClick={() => openSettings(undefined,undefined,'filters')}>Фильтры · {view.activeFilters}</button>}
                 {formulas.errors.size > 0 && <button type="button" className="dg__status-action" onClick={() => openSettings(undefined,undefined,'formulas')}>Ошибки формул · {formulas.errors.size}</button>}
-                {selectable && selection && <>
+                {selectable && (selection || summarySelection) && <>
                     <span className="dg__status-divider" />
                     <span>Ячеек: {numberFormat.format(stats.count)}</span>
                     <span>Заполнено: {numberFormat.format(stats.nonEmpty)}</span>
@@ -872,9 +976,9 @@ export function DataGrid<T, P = undefined>({
                         <span>Макс.: {numberFormat.format(stats.max ?? 0)}</span>
                     </>}
                     <span className="dg__spacer" />
-                    {stats.numbers > 0 && <button type="button" onClick={() => setChart(selection)}>График</button>}
+                    {stats.numbers > 0 && <button type="button" onClick={() => summarySelection ? setSummaryChart(summarySelection) : setChart(selection)}>График</button>}
                     <button type="button" onClick={() => void copySelection()}>Копировать</button>
-                    <button type="button" className="dg__icon-button" aria-label="Снять выделение" onClick={() => select(null)}><GridIcon name="close" /></button>
+                    <button type="button" className="dg__icon-button" aria-label="Снять выделение" onClick={clearSelections}><GridIcon name="close" /></button>
                 </>}
                 {showSettingsButton && <>
                     <span className="dg__spacer" />
@@ -885,6 +989,7 @@ export function DataGrid<T, P = undefined>({
                 </>}
             </div>
             {notice && <div className="dg__notice" role="status">{notice}</div>}
+            {summaryChart && <SelectionChart rows={summaryRows} columns={summaryColumns} selection={summaryChart} close={() => setSummaryChart(null)} />}
             {chart && <SelectionChart rows={linearRows} columns={visibleColumns.map(c => ({...c,label:labelOf(c)}))}
                 selection={chart} close={() => setChart(null)} />}
             {dialog && (
@@ -894,7 +999,7 @@ export function DataGrid<T, P = undefined>({
                     portalTarget={settingsPortalTarget?.() ?? undefined}
                     pivot={<PivotPanel load={pivotRows} columns={labeled} config={state.pivot}
                         save={pivot => change(s => ({...s,pivot}))} />}
-                    manual={queryMode==='manual'} customSummary={Boolean(getSummaryRows)} fit={autoSizeColumns} expand={expandAllGroups} facets={facets}
+                    manual={queryMode==='manual'} customSummary={Boolean(getSummaryRows)} customGroupSummary={Boolean(getGroupSummaryRows)} fit={autoSizeColumns} expand={expandAllGroups} facets={facets}
                     columns={configured.map(c => ({
                         hasValue: Boolean(c.getValue), calculated: formulas.computed.some(f => f.id === c.id),
                         noAggregate:c.aggregate === false, weightColumnId:c.weightColumnId,
@@ -906,7 +1011,7 @@ export function DataGrid<T, P = undefined>({
                         hideable: c.hideable !== false, resizable: c.resizable !== false,
                     }))}
                     presets={presets} setPresets={setPresets}
-                    state={state} initialTab={dialog.initialTab ?? (dialog.selectedId ? 'table' : settingsDefaultTab)} selectedId={dialog.selectedId} rowKey={dialog.rowKey}
+                    managedFormulas={managedFormulas} previewFormula={previewFormula} state={state} initialTab={dialog.initialTab ?? (dialog.selectedId ? 'table' : settingsDefaultTab)} selectedId={dialog.selectedId} rowKey={dialog.rowKey}
                     rowHeight={typeof rowHeight === 'number' ? rowHeight : 48}
                     change={change} move={move} close={closeSettings} reset={reset}
                     exportData={() => void exportFiltered()} scroll={scrollEdge}
@@ -925,37 +1030,8 @@ export function DataGrid<T, P = undefined>({
                     {dragVisual.label}
                 </div>, document.body,
             )}
-            {menu && createPortal(
-                <div className="dg__context-menu" role="menu" aria-label="Действия таблицы"
-                    style={{ left: menu.x, top: menu.y, maxHeight: Math.min(500, window.innerHeight - menu.y - 4) }}
-                    onKeyDown={event => {
-                        const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-                        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                        if (!buttons.length) return;
-                        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
-                            event.key === 'ArrowDown' ? (index + 1) % buttons.length :
-                            event.key === 'ArrowUp' ? (index < 0 ? buttons.length - 1 : (index + buttons.length - 1) % buttons.length) : -1;
-                        if (next >= 0) { event.preventDefault(); buttons[next].focus(); }
-                    }}>
-                    {menuGroups.map(([group, items], groupIndex) => (
-                        <div key={group} className="dg__menu-group" role="group" aria-label={group}>
-                            <div className="dg__menu-heading" aria-hidden="true">{group}</div>
-                            {items.map((item, index) => (
-                                <button key={item.id} autoFocus={groupIndex === 0 && index === 0 && !item.disabled}
-                                    type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                                    aria-checked={item.checked} disabled={item.disabled}
-                                    onClick={() => {
-                                        if (!item.keepOpen) setMenu(null);
-                                        Promise.resolve().then(item.onSelect).catch(error => setNotice(error instanceof Error ? error.message : 'Ошибка действия'));
-                                    }}>
-                                    {item.checked !== undefined && <span className={'dg__menu-check' + (item.checked ? ' is-checked' : '')} aria-hidden="true">{item.checked && <GridIcon name="check" />}</span>}
-                                    <span>{item.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                    ))}
-                </div>, document.body,
-            )}
+            {menu && <GridContextMenu key={menu.x+':'+menu.y} x={menu.x} y={menu.y} groups={menuGroups}
+                close={() => setMenu(null)} onError={error=>setNotice(error instanceof Error ? error.message : 'Ошибка действия')} />}
         </div>
     );
 }

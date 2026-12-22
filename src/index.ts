@@ -19,3 +19,5 @@ export { PagedDataGrid } from './PagedDataGrid.js';
 export type { PagedDataGridProps } from './PagedDataGrid.js';
 export { workerSource } from './workerSource.js';
 export type { WorkerPageRequest, WorkerPageResponse } from './workerSource.js';
+
+export { useFormulaSchema } from './useFormulaSchema.js';

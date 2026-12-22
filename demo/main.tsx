@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DataGrid } from '../src/index.js';
+import { DataGrid, useFormulaSchema } from '../src/index.js';
 import type { DataGridHandle, GridColumn, GridState, GridEdit, GridValue } from '../src/index.js';
 import './style.css';
 
@@ -35,10 +35,18 @@ function provider(): PageSource<Product> {
     window.addEventListener('pagehide',e=>{ if (!e.persisted) worker.terminate(); });
     return workerSource<Product>(worker);
 }
+const schemaMode=new URLSearchParams(location.search).has('schema');
+const schemaSource=async(signal:AbortSignal)=>{
+    const response=await fetch('/dynamic-schema.json',{signal});
+    if(!response.ok)throw new Error('Схема недоступна');
+    return response.json();
+};
 const isWorker=new URLSearchParams(location.search).has('worker');
 const source=isWorker ? provider() : null;
 function Demo() {
     const grid = useRef<DataGridHandle>(null);
+    const schema=useFormulaSchema(schemaMode?schemaSource:undefined,'demo');
+    const managedFormulas=schema.schema?.columns;
     const [count,setCount] = useState(10000);
     const [changes,setChanges] = useState(new Map<string,Record<string,GridValue>>());
     const base=useMemo(()=>source ? [] : makeRows(count),[count]);
@@ -61,14 +69,17 @@ function Demo() {
             <div className="demo-head">
                 <div><h1>Продажи товаров</h1><p>{source?'Web Worker обрабатывает 100 000 записей. Таблица получает по 100 строк.':'ПКМ открывает меню. Двойной клик по сумме включает редактирование. Enter сохраняет изменение.'}</p></div>
                 <div className="demo-controls">
+                {location.protocol!=='file:' && <a href={schemaMode?'?local':'?schema'}>{schemaMode?'Обычная таблица':'Динамическая схема'}</a>}
+                {schemaMode && <><button type="button" onClick={schema.reload}>Обновить схему</button>
+                    <span role="status">{schema.error || (schema.loading?'Загрузка схемы':'Схема загружена')}</span></>}
                 <a href={source?'?local':'?worker'}>{source?'Локальная таблица':'Постраничный режим'}</a>
                 {!source && <label>Строк в наборе <select aria-label="Строк в наборе" value={count} onChange={e=>setCount(Number(e.target.value))}>
                     {[100,10000,100000].map(n=><option key={n} value={n}>{number.format(n)}</option>)}
                 </select></label>}
                 </div>
             </div>
-            {source ? <PagedDataGrid columns={columns} source={source} getRowId={getId} rowHeight={42} defaultState={initial}
-                storageKey="virtual-table.worker.7" ariaLabel="Продажи товаров" /> : <DataGrid rows={rows} columns={columns} getRowId={getId} getChildren={children}
+            {source ? <PagedDataGrid managedFormulas={managedFormulas} columns={columns} source={source} getRowId={getId} rowHeight={42} defaultState={initial}
+                storageKey="virtual-table.worker.7" ariaLabel="Продажи товаров" /> : <DataGrid managedFormulas={managedFormulas} rows={rows} columns={columns} getRowId={getId} getChildren={children}
                 onEdit={commit} defaultState={initial} gridRef={grid} storageKey="virtual-table.demo.7"
                 rowHeight={42} ariaLabel="Продажи товаров" exportFilename="sales.xlsx" />}
         </section>

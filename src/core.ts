@@ -9,3 +9,5 @@ export * from './headerGestures.js';
 export * from './engine/pivot.js';
 export * from './engine/edit.js';
 export * from './engine/source.js';
+
+export * from './engine/formulaSchema.js';

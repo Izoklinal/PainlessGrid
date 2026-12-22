@@ -16,6 +16,9 @@ const paths: Record<string, ReactNode> = {
     table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M10 9v11M3 14h18" /></>,
     eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
     sort: <path d="M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4" />,
+    sigma: <path d="M19 4H5l8 8-8 8h14" />,
+    collapseAll: <path d="M6 4l6 6 6-6M6 20l6-6 6 6" />,
+    expandAll: <path d="M6 10l6-6 6 6M6 14l6 6 6-6" />,
     chevron: <path d="m9 6 6 6-6 6" />,
 };
 

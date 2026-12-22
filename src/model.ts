@@ -229,8 +229,17 @@ export interface GroupPosition {
     end: number;
     height: number;
 }
+/** Group totals are synthetic, use normal virtual geometry and never consume data indexes. */
+export interface GroupSummaryPosition {
+    kind: 'group-summary';
+    id: string;
+    groupId: string;
+    start: number;
+    end: number;
+    height: number;
+}
 export interface RowLayout<T> {
-    positions: (RowPosition<T> | GroupPosition)[];
+    positions: (RowPosition<T> | GroupPosition | GroupSummaryPosition)[];
     totalHeight: number;
 }
 
@@ -251,7 +260,7 @@ export function partitionPinnedRows<T>(layout: RowLayout<T>, pins?: RowPins) {
     }
     if (!top.length && !bottom.length) return { top, bottom, body: layout, topHeight: 0, bottomHeight: 0 };
     let index = 0;
-    const rebase = <R extends RowPosition<T> | GroupPosition>(positions: R[]) => {
+    const rebase = <R extends RowPosition<T> | GroupPosition | GroupSummaryPosition>(positions: R[]) => {
         let height = 0;
         const result = positions.map(p => {
             const start = height; height += p.height;

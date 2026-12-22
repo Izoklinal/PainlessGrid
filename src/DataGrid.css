@@ -116,12 +116,12 @@
 .dg__quick-filter { display: flex; gap: 4px; align-items: center; height: 100%; min-width: 0; }
 .dg__quick-filter input { min-width: 0; width: 100%; flex: 1; height: 24px; padding: 3px 4px; font-size: 11px; }
 .dg__quick-filter button.is-active { color: var(--dg-accent); border-color: var(--dg-accent); }
-.dg .vt__cell.dg__selected {
+.dg :is(.vt__cell, .vt__summary, .vt__group-summary).dg__selected {
     background-image: linear-gradient(color-mix(in srgb, var(--dg-accent) 25%, transparent), color-mix(in srgb, var(--dg-accent) 25%, transparent)) !important;
     outline: 1px solid color-mix(in srgb, var(--dg-accent) 65%, transparent);
     outline-offset: -1px;
 }
-.dg .vt__cell.dg__anchor { outline: 2px solid var(--dg-accent); outline-offset: -2px; }
+.dg :is(.vt__cell, .vt__summary, .vt__group-summary).dg__anchor { outline: 2px solid var(--dg-accent); outline-offset: -2px; }
 .dg .vt__cell.dg__colored-text .vt__value,
 .dg .vt__cell.dg__colored-text .vt__value span { color: var(--dg-column-color) !important; }
 .dg__status { border-top: 1px solid var(--dg-border); font-variant-numeric: tabular-nums; gap: 12px; }
@@ -409,3 +409,50 @@
 
 .dg__summary-label { display: flex; align-items: center; gap: 5px; justify-content: center; min-width: 0; }
 .dg button.dg__summary-expander { width: 24px; height: 24px; padding: 0; min-height: 24px; border: 0; background: transparent; }
+
+.dg .dg__group-actions { display: flex; align-items: center; height: 35px; min-width: 0; }
+.dg .dg__group-actions .dg__row-group { flex: 1; width: auto; min-width: 0; }
+.dg button.dg__group-total-button {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+    margin: 0 8px; padding: 3px 8px; min-height: 26px; font-size: 11px;
+}
+.dg button.dg__group-total-button[aria-pressed="true"] {
+    color: var(--dg-accent); border-color: var(--dg-accent);
+    background: color-mix(in srgb, var(--dg-accent) 12%, var(--vt-resolved-surface));
+}
+.dg button.dg__group-mass { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.dg__context-menu.dg__context-root { width: min(200px, calc(100vw - 8px)); max-height: calc(100vh - 8px); }
+.dg__context-menu.dg__context-submenu { width: min(270px, calc(100vw - 8px)); max-height: calc(100vh - 8px); }
+.dg__context-root button { justify-content: space-between; }
+.dg__context-root button.is-active { background: color-mix(in srgb, var(--dg-accent) 15%, var(--dg-panel)); }
+.dg__menu-arrow { color: var(--dg-muted); font-size: 19px; line-height: 1; }
+
+.dg__chart-legend { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 14px; }
+.dg__chart-legend button { display:flex; align-items:center; gap:6px; max-width:100%; text-align:left; }
+.dg__chart-legend button span:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dg__chart-legend button[aria-pressed=false] { opacity:.45; text-decoration:line-through; }
+.dg__chart-swatch { display:block; width:10px; height:10px; flex:0 0 10px; border-radius:3px; }
+.dg__chart-pages { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
+
+/* Formula editor — real textarea over a synchronized syntax layer. */
+.dg__formula-editor { position: relative; }
+.dg__formula-code { position: relative; min-width: 0; border-radius: 6px; background: var(--dg-surface); }
+.dg__dialog .dg__formula-code textarea, .dg__formula-code pre {
+    box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 8px;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; letter-spacing: normal;
+    border: 1px solid var(--dg-border); border-radius: 6px; overflow: auto;
+}
+.dg__formula-code pre { position: absolute; inset: 0; pointer-events: none; color: var(--dg-text); scrollbar-color: transparent transparent; }
+.dg__dialog .dg__formula-code textarea { position: relative; background: transparent; color: transparent; caret-color: var(--dg-text); min-height: 78px; }
+.dg__formula-code textarea::placeholder { color: var(--dg-muted); }
+.dg__formula-code textarea::selection { color: transparent; background: color-mix(in srgb, var(--dg-accent) 30%, transparent); }
+.dg__formula-token--ref { color: var(--dg-accent); }
+.dg__formula-token--function { color: light-dark(#864db5,#d5a5ff); }
+.dg__formula-token--number { color: light-dark(#a4530b,#ffbc78); }
+.dg__formula-token--string { color: light-dark(#178248,#92d6a5); }
+.dg__formula-token--operator { color: var(--dg-muted); }
+.dg__formula-suggestions { display: grid; gap: 2px; padding: 4px; background: var(--dg-panel); border: 1px solid var(--dg-border); border-radius: 6px; }
+.dg__dialog .dg__formula-suggestions button { text-align: left; min-height: 26px; border: 0; }
+.dg__dialog .dg__formula-suggestions button.is-active { color: var(--dg-accent); background: color-mix(in srgb, var(--dg-accent) 12%, var(--dg-panel)); }

@@ -2,7 +2,7 @@ import type { EditOptions, EditReason, GridEdit } from './engine/edit.js';
 import type { ReactNode, Ref } from 'react';
 import type { RowId, RowPinSide } from './model.js';
 import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, TableViewport } from './types.js';
-import type { GridState, GridValue, DataColumn, Selection, TotalScope } from './gridModel.js';
+import type { GridState, GridValue, FormulaDefinition, DataColumn, Selection, TotalScope } from './gridModel.js';
 
 export interface GridColumn<T, P = undefined> extends VirtualColumn<T, P>, DataColumn<T>, EditOptions<T> {
     /** Label for settings, clipboard/export header; useful with JSX headers. */
@@ -40,12 +40,13 @@ export interface GridSettingsTab {
     footer?: ReactNode;
 }
 
-/** Owner-supplied summary nodes; independent of editing, selection and exports. */
+/** Owner-supplied summary nodes; read-only; raw values enable selection statistics, copy and charts. */
 export interface GridSummaryRow {
     id: string;
     label: string;
     height?: number;
     renderCell: (columnId: string) => ReactNode;
+    getValue?: (columnId: string) => GridValue;
     children?: readonly GridSummaryRow[];
 }
 export interface GridSummaryContext<T> {
@@ -59,6 +60,7 @@ export interface DataGridHandle extends VirtualTableHandle {
     autoSizeColumns: (ids?: readonly string[], sampleSize?: number) => void;
     setGroupBy: (ids: readonly string[]) => void;
     expandAllGroups: (expand?: boolean) => void;
+    setAllGroupTotals: (enabled: boolean) => void;
     clearSelection: () => void;
     pinRow: (id: RowId, side: RowPinSide | null) => void;
     clearRowPins: () => void;
@@ -78,7 +80,7 @@ export interface GridExport<T, P> {
 
 export interface DataGridProps<T, P = undefined> extends Omit<
     VirtualTableProps<T, P>,
-    'columns' | 'showGroups' | 'showFilters' | 'apiRef' | 'summary' | 'summaryRows' | 'rowPins' | 'columnPreview' | 'rowLayout' | 'renderGroupRow' | 'renderColumnGroup'
+    'columns' | 'showGroups' | 'showFilters' | 'apiRef' | 'summary' | 'summaryRows' | 'rowPins' | 'columnPreview' | 'rowLayout' | 'renderGroupRow' | 'renderGroupSummaryCell' | 'getSummaryCellProps' | 'renderColumnGroup'
 > {
     columns: readonly GridColumn<T, P>[];
     /** Manual mode expects the owner to supply prefiltered, sorted rows. */
@@ -105,6 +107,11 @@ export interface DataGridProps<T, P = undefined> extends Omit<
     totalScope?: TotalScope;
     /** Override the standard totals row with a tree of owner-provided summaries. */
     getSummaryRows?: (context: GridSummaryContext<T>) => readonly GridSummaryRow[];
+    /** Custom subtotal for each row group. Context contains only that group's filtered roots.
+     * May be called while totals are hidden for sorting, using the first summary node's raw getValue. */
+    getGroupSummaryRows?: (context: GridSummaryContext<T> & { group: { id: string; label: string; columnId: string; depth: number } }) => readonly GridSummaryRow[];
+    /** Owner-provided published formulas, separate from personal grid state and presets. */
+    managedFormulas?: readonly FormulaDefinition[] | undefined;
     selectable?: boolean;
     sortChildren?: boolean;
     exportFilename?: string;

@@ -89,6 +89,41 @@ export function FilterEditor({ filter, onChange }: { filter: ColumnFilter; onCha
     );
 }
 
+function GroupFilterTools({columns,state,change,manual}: {columns:SettingsColumn[];state:GridState;change:Change;manual?:boolean|undefined}) {
+    const levels=(state.groupBy??[]).filter(id=>columns.some(c=>c.id===id&&c.groupable));
+    const filters=state.groupFilters??[];
+    const [level,setLevel]=useState('');
+    const [metric,setMetric]=useState('');
+    const levelId=levels.includes(level)?level:(levels[0]??'');
+    const eligible=columns.filter(c=>c.hasValue);
+    const metricId=eligible.some(c=>c.id===metric)?metric:(eligible.find(c=>!c.noAggregate)?.id??eligible[0]?.id??'');
+    const update=(index:number,filter:ColumnFilter)=>change(s=>({...s,groupFilters:(s.groupFilters??[]).map((f,i)=>i===index?{...f,filter}:f)}));
+    return <>
+        <h3>Фильтры по итогам групп</h3>
+        <p className="dg__muted">Условия проверяются после фильтрации строк, от вложенных групп к родительским. {manual?'В постраничном режиме — только по загруженной странице.':''}</p>
+        {!levels.length&&<p className="dg__muted">Сначала добавьте уровень группировки.</p>}
+        {!!levels.length&&<div className="dg__settings-grid">
+            <label className="dg__field">Уровень группировки<select value={levelId} onChange={e=>setLevel(e.target.value)}>
+                {levels.map(id=><option key={id} value={id}>{columns.find(c=>c.id===id)?.label??id}</option>)}
+            </select></label>
+            <label className="dg__field">Показатель итога<select value={metricId} onChange={e=>setMetric(e.target.value)}>
+                {eligible.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
+            </select></label>
+            <button type="button" disabled={!levelId||!metricId||filters.some(f=>f.levelId===levelId&&f.columnId===metricId)}
+                onClick={()=>change(s=>({...s,groupFilters:[...(s.groupFilters??[]),{levelId,columnId:metricId,filter:{mode:'and',clauses:[{operator:'gt',value:''}]}}]}))}>+ Фильтр группы</button>
+        </div>}
+        {filters.map((f,i)=><section className="dg__clause" key={f.levelId+':'+f.columnId+':'+i}>
+            <div className="dg__line"><strong>{columns.find(c=>c.id===f.levelId)?.label??f.levelId} · {columns.find(c=>c.id===f.columnId)?.label??f.columnId}</strong>
+                <button type="button" className="dg__icon-button" aria-label="Удалить фильтр группы"
+                    onClick={()=>change(s=>({...s,groupFilters:(s.groupFilters??[]).filter((_,j)=>j!==i)}))}><GridIcon name="close"/></button>
+            </div>
+            {!levels.includes(f.levelId)&&<small>Неактивен: уровень не используется</small>}
+            <FilterEditor filter={f.filter} onChange={filter=>update(i,filter)}/>
+        </section>)}
+        {!!filters.length&&<button type="button" onClick={()=>change(s=>({...s,groupFilters:[]}))}>Сбросить фильтры групп</button>}
+    </>;
+}
+
 export function GridDialog({ title, children, onClose, portalTarget }: { title: string; children: ReactNode; onClose: () => void; portalTarget?: HTMLElement | undefined }) {
     const ref = useRef<HTMLDivElement>(null);
     const closeRef = useRef(onClose);
@@ -141,7 +176,10 @@ const TABS = [
 export type SettingsTab = typeof TABS[number]['id'];
 
 interface Props {
+    managedFormulas?: readonly import('./gridModel.js').FormulaDefinition[] | undefined;
+    previewFormula?: import('./ColumnTools.js').FormulaPreview | undefined;
     pivot: ReactNode; manual:boolean; customSummary?: boolean;
+    customGroupSummary?: boolean;
     fit: (ids: string[]) => void;
     expand: (expanded: boolean) => void;
     facets: (id: string) => Facet[];
@@ -162,7 +200,7 @@ interface Props {
     exportData: () => void;
     scroll: (position: 'top' | 'bottom' | 'left' | 'right') => void;
 }
-export function GridSettings({ columns, state, fit, expand, facets, pivot, manual, customSummary, selectedId, initialTab = 'table', customTabs = [], portalTarget, presets, setPresets, rowKey, rowHeight, change, move, close, reset, exportData, scroll }: Props) {
+export function GridSettings({ columns, state, managedFormulas, previewFormula, fit, expand, facets, pivot, manual, customSummary, customGroupSummary, selectedId, initialTab = 'table', customTabs = [], portalTarget, presets, setPresets, rowKey, rowHeight, change, move, close, reset, exportData, scroll }: Props) {
     const [selected, setSelected] = useState(selectedId ?? columns[0]?.id ?? '');
     const [facetId, setFacetId] = useState('');
     const [query, setQuery] = useState('');
@@ -215,6 +253,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
     const setFilter = (f: ColumnFilter) => {
         if (current) change(s => ({ ...s, filters: { ...s.filters, [current.id]: f } }));
     };
+    const activeGroupFilterCount=(state.groupFilters??[]).filter(f=>(state.groupBy??[]).includes(f.levelId)&&columns.some(c=>c.id===f.columnId)&&activeFilter(f.filter)).length;
     const sortIndex = state.sort.findIndex(rule => rule.columnId === current?.id);
     function sort(direction: 'asc' | 'desc' | '') {
         if (!current) return;
@@ -255,7 +294,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                                 document.getElementById(tabId + '-' + tabs[next].id)?.focus();
                             }}>
                             {item.icon}<span>{item.label}</span>
-                            {item.id === 'filters' && activeColumns.length > 0 && <small>{activeColumns.length}</small>}
+                            {item.id === 'filters' && activeColumns.length + activeGroupFilterCount > 0 && <small>{activeColumns.length + activeGroupFilterCount}</small>}
                             {item.id === 'sort' && state.sort.length > 0 && <small>{state.sort.length}</small>}
                         </button>
                     ))}
@@ -340,6 +379,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                             <summary>Уникальные значения</summary>
                             {current.id === facetId && <FacetPicker filter={filter} onChange={setFilter} load={() => facets(current.id)} />}
                         </details>}
+                        <GroupFilterTools columns={columns} state={state} change={change} manual={manual}/>
                         <h3>Активные фильтры</h3>
                         {activeColumns.map(c => <div className="dg__sort-item" key={c.id}>
                             <button type="button" className="dg__column-label" onClick={() => setSelected(c.id)}>{c.label}</button>
@@ -347,7 +387,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                                 onClick={() => change(s => ({ ...s, filters: { ...s.filters, [c.id]: emptyFilter() } }))}><GridIcon name="close" /></button>
                         </div>)}
                         {!activeColumns.length && <div className="dg__muted">Нет активных фильтров.</div>}
-                        <button type="button" disabled={!activeColumns.length && !state.search} onClick={() => change(s => ({ ...s, filters: {}, search:'' }))}>Очистить все фильтры</button>
+                        <button type="button" disabled={!activeColumns.length && !state.search && !(state.groupFilters??[]).length} onClick={() => change(s => ({ ...s, filters: {}, groupFilters: [], search:'' }))}>Очистить все фильтры</button>
                     </>}
                     {tab === 'display' && <>
                         <h3>Отображение таблицы</h3>
@@ -409,15 +449,18 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                     </>}
                     {tab === 'pivot' && pivot}
                     {tab === 'batch' && <BatchTools columns={columns} state={state} change={change} fit={fit} />}
-                    {tab === 'formulas' && <FormulaTools columns={columns} state={state} change={change} />}
+                    {tab === 'formulas' && <FormulaTools columns={columns} state={state} change={change} managedFormulas={managedFormulas} previewFormula={previewFormula} />}
                     {tab === 'groups' && <>
-                        <GroupTools columns={columns} state={state} change={change} expand={expand} />
+                        <GroupTools columns={columns} state={state} change={change} expand={expand} customGroupSummary={Boolean(customGroupSummary)} />
+                        <GroupFilterTools columns={columns} state={state} change={change} manual={manual}/>
                         <h3>Итоги по колонкам</h3>
-                        {customSummary && <div className="dg__muted">Общий итог задан приложением. Настройки расчёта ниже относятся к группам.</div>}
+                        {customSummary && <div className="dg__muted">Общий итог задан приложением. {customGroupSummary ? 'Итоги групп также заданы приложением.' : 'Настройки расчёта ниже относятся к группам.'}</div>}
                         <label className="dg__check dg__actions"><input type="checkbox" checked={Boolean(state.showTotals)}
                             onChange={e => change(s => ({ ...s, showTotals:e.target.checked }))} /> Строка итогов</label>
-                        {columnSelect}
-                        {current?.hasValue && <AggregateTools columns={columns} state={state} change={change} current={current} />}
+                        {!(customSummary && customGroupSummary) && <>
+                            {columnSelect}
+                            {current?.hasValue && <AggregateTools columns={columns} state={state} change={change} current={current} />}
+                        </>}
                     </>}
                     {tab === 'format' && <>
                         <h3>Формат значения</h3>
@@ -446,6 +489,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                         </div>
                     ))}
                     {!state.sort.length && <div className="dg__muted">Сортировка не задана.</div>}
+                    {Boolean(state.groupBy?.length) && <div className="dg__muted">Группы сортируются по итогам, а строки внутри них — по значениям. Для поля группировки используется название группы.</div>}
 
                         <button type="button" disabled={!state.sort.length} onClick={() => change(s => ({ ...s, sort: [] }))}>Очистить сортировку</button>
                     </>}

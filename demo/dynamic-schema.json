@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "columns": [
+    {
+      "id": "shared:margin",
+      "label": "Маржа, %",
+      "expression": "[profit]/[turnover]*100",
+      "valueType": "number",
+      "category": "Общие формулы",
+      "format": "percent",
+      "decimals": 2,
+      "aggregate": false,
+      "width": 140,
+      "totalExpression": "SUM([profit])/SUM([turnover])*100"
+    },
+    {
+      "id": "shared:status",
+      "label": "Статус КПФ",
+      "expression": "IF([profit]<0;\"Убыток\";\"Прибыль\")",
+      "valueType": "text",
+      "category": "Общие формулы",
+      "aggregate": false,
+      "width": 140
+    }
+  ]
+}

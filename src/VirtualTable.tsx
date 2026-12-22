@@ -276,7 +276,7 @@ const MemoBodyRow = memo(BodyRow) as typeof BodyRow;
  * The scroll container must have a bounded height (set by CSS or style).
  */
 export function VirtualTable<T, P = undefined>({
-    rows, columns, getRowId, getChildren, canExpand, rowLayout, renderGroupRow, renderColumnGroup,
+    rows, columns, getRowId, getChildren, canExpand, rowLayout, renderGroupRow, renderGroupSummaryCell, getSummaryCellProps, renderColumnGroup,
     rowHeight = 48, headerHeight: headerHeightProp = 38,
     stickyHeader = true, showHeader = true,
     showGroups = false, showFilters = false, groupHeaderHeight = 28, filterHeight = 34, summary, summaryRows, rowPins, columnPreview,
@@ -528,7 +528,7 @@ export function VirtualTable<T, P = undefined>({
                                 style={{ '--vt-summary-height': `${height}px`, '--vt-summary-top': `${offset}px` } as CSSProperties}>
                                 {slots.map(slot => slot.kind === 'gap'
                                     ? <th key={slot.key} className="vt__column-gap" aria-hidden="true" />
-                                    : <th key={slot.key} data-dg-column-id={slot.position.column.id} className={joinClasses('vt__summary', pinClass(slot.position), previewClass(columnPreview, slot.position.column.id))}
+                                    : <th key={slot.key} {...getSummaryCellProps?.(item.id, slot.position.column, 'overall')} data-dg-column-id={slot.position.column.id} className={joinClasses('vt__summary', getSummaryCellProps?.(item.id, slot.position.column, 'overall')?.className, pinClass(slot.position), previewClass(columnPreview, slot.position.column.id))}
                                         style={{ ...pinStyle(slot.position), ...previewStyle(columnPreview, slot.position.column.id) }} aria-colindex={slot.position.index + 1}>
                                         <div className="vt__summary-value">{item.renderCell(slot.position.column, slot.position.index)}</div>
                                     </th>)}
@@ -546,7 +546,19 @@ export function VirtualTable<T, P = undefined>({
                         {pinned.top.map((position, i) => renderDataRow(position, i,
                             verticalSticky ? { side: 'top', offset: baseHeaderHeight + position.start } : undefined))}
                         <SpacerRow height={topGap} columns={slots.length} />
-                        {visibleRows.map((position, i) => 'kind' in position ? (
+                        {visibleRows.map((position, i) => 'kind' in position && position.kind === 'group-summary' ? (
+                            <tr key={'subtotal:' + position.id} className="vt__group-summary-row"
+                                aria-rowindex={pinned.top.length + rowWindow.start + i + headerRows + 1}
+                                style={{ height: position.height, '--vt-summary-height': `${position.height}px` } as CSSProperties}>
+                                {slots.map(slot => slot.kind === 'gap'
+                                    ? <td key={slot.key} className="vt__column-gap" aria-hidden="true" />
+                                    : <td key={slot.key} {...getSummaryCellProps?.(position.id, slot.position.column, 'group')} data-dg-column-id={slot.position.column.id}
+                                        className={joinClasses('vt__group-summary', getSummaryCellProps?.(position.id, slot.position.column, 'group')?.className, pinClass(slot.position), previewClass(columnPreview, slot.position.column.id))}
+                                        style={{ ...pinStyle(slot.position), ...previewStyle(columnPreview, slot.position.column.id) }} aria-colindex={slot.position.index + 1}>
+                                        <div className="vt__summary-value">{renderGroupSummaryCell?.(position, slot.position.column)}</div>
+                                    </td>)}
+                            </tr>
+                        ) : 'kind' in position ? (
                             <tr key={'group:' + position.id} className="vt__data-group"
                                 aria-expanded={position.expanded} aria-rowindex={pinned.top.length + rowWindow.start + i + headerRows + 1}
                                 style={{ height: position.height }}>

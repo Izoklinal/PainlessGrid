@@ -14,8 +14,14 @@ const cell=(page:Page,id:string,i=0)=>page.locator('td[data-dg-column-id="'+id+'
 const tab=(page:Page,name:string)=>page.getByRole('tab',{name,exact:true});
 async function settings(page:Page,name:string,id='id'){
     await header(page,id).click({button:'right'});
+    await page.getByRole('menuitem',{name:'Таблица',exact:true}).hover();
     await page.getByRole('menuitem',{name:'Настройки таблицы'}).click();
     await tab(page,name).click();
+}
+async function groupCommand(page:Page,name:string) {
+    await page.locator('.dg__status').click({button:'right'});
+    await page.getByRole('menuitem',{name:'Группа',exact:true}).hover();
+    await page.getByRole('menuitem',{name,exact:true}).click();
 }
 test('100k rows, scroll, expansion, column fold and preservation of layout',async({page})=>{
     await page.getByLabel('Строк в наборе').selectOption('100000');
@@ -114,6 +120,7 @@ test('conditional formatting, numeric formats and formulas with persistence', as
     await header(page,'calc:1').click();
     const download = page.waitForEvent('download');
     await header(page,'profit').click({button:'right'});
+    await page.getByRole('menuitem',{name:'Данные',exact:true}).hover();
     await page.getByRole('menuitem',{name:'Выгрузить в Excel'}).click();
     expect((await download).suggestedFilename()).toBe('sales.xlsx');
 });
@@ -222,9 +229,11 @@ test('row pins persist, stay at both edges during scroll, and keep selection/cou
     const first=await cell(page,'id',0).innerText(), second=await cell(page,'id',1).innerText();
     const before=await page.locator('.vt__summary-row').innerText();
     await cell(page,'id',0).click({button:'right'});
+    await page.getByRole('menuitem',{name:'Строка',exact:true}).hover();
     await page.getByText('Закрепить сверху',{exact:true}).click();
     await expect(page.locator('.vt__row--pinned-top [data-dg-column-id="id"]')).toHaveText(first);
     await cell(page,'id',1).click({button:'right'});
+    await page.getByRole('menuitem',{name:'Строка',exact:true}).hover();
     await page.getByText('Закрепить снизу',{exact:true}).click();
     await expect(page.locator('.vt__row--pinned-bottom [data-dg-column-id="id"]')).toHaveText(second);
     await vp.evaluate(el=>el.scrollTop=5000);
@@ -242,4 +251,180 @@ test('row pins persist, stay at both edges during scroll, and keep selection/cou
     await expect(page.locator('.vt__row--pinned-top,.vt__row--pinned-bottom')).toHaveCount(0);
     await expect(cell(page,'id',0)).toHaveText(first);
     await expect(cell(page,'id',1)).toHaveText(second);
+});
+test('individual subtotals, mass group expansion, global totals and persistence', async({page})=>{
+    await header(page,'brand').click({button:'right'});
+    await page.getByRole('menuitem',{name:'Колонка',exact:true}).hover();
+    await page.getByRole('menuitemcheckbox',{name:'Группировать по колонке'}).click();
+    await page.keyboard.press('Escape');
+    await groupCommand(page,'Свернуть все группы');
+    const groups=page.locator('.dg__group-actions');
+    const subtotal=page.locator('.vt__group-summary-row');
+    await expect(groups).toHaveCount(6);
+    await expect(page.locator('.vt__row')).toHaveCount(0);
+    await groups.first().getByRole('button',{name:/Показать итог группы/}).click();
+    await expect(subtotal).toHaveCount(1);
+    await groups.first().locator('.dg__row-group').click();
+    await expect(subtotal).toHaveCount(1);
+    await expect(page.locator('.vt__row').first()).toBeVisible();
+    await expect(subtotal.first().locator('[data-dg-column-id="profit"]')).not.toBeEmpty();
+    await subtotal.first().locator('[data-dg-column-id="profit"]').click();
+    await expect(page.locator('.dg__status')).toContainText('Ячеек: 1');
+    await button(page,'График').click();
+    await expect(page.getByRole('img',{name:'График выделенных значений'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await groupCommand(page,'Свернуть все группы');
+    await expect(subtotal).toHaveCount(1);
+    await groupCommand(page,'Показать все итоги');
+    await expect(subtotal).toHaveCount(6);
+    await expect(page.locator('.vt__row')).toHaveCount(0);
+    await groupCommand(page,'Раскрыть все группы');
+    await expect(subtotal.first()).toBeVisible();
+    await expect(page.locator('.vt__row').first()).toBeVisible();
+    await page.reload();
+    await expect(subtotal.first()).toBeVisible();
+    await groupCommand(page,'Свернуть все группы');
+    await groupCommand(page,'Скрыть все итоги');
+    await expect(subtotal).toHaveCount(0);
+    await expect(groups).toHaveCount(6);
+});
+
+test('submenu keyboard, viewport boundary, and selectable sticky totals',async({page})=>{
+    const total=page.locator('.vt__summary-row [data-dg-column-id="profit"]');
+    await total.click();
+    await expect(total).toHaveClass(/dg__selected/);
+    await expect(page.locator('.dg__status')).toContainText('Ячеек: 1');
+    await button(page,'График').click();
+    await expect(page.getByRole('img',{name:'График выделенных значений'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await total.click({button:'right'});
+    await expect(page.getByRole('menuitem',{name:'Таблица',exact:true})).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitem',{name:'Настройки таблицы',exact:true})).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('menuitem',{name:'Таблица',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.locator('.vt').evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:innerWidth-5,clientY:innerHeight-5})));
+    await page.getByRole('menuitem',{name:'Данные',exact:true}).hover();
+    const box=await page.getByRole('menu',{name:'Данные',exact:true}).boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x+box!.width).toBeLessThanOrEqual(1420);
+    expect(box!.y+box!.height).toBeLessThanOrEqual(840);
+});
+
+test('comparison by rows and columns, legend and grouped bars', async({page})=>{
+    await cell(page,'profit').click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Shift+ArrowRight');
+    await button(page,'График').click();
+    await page.getByLabel('Режим',{exact:true}).selectOption('compare');
+    await page.getByLabel('Данные',{exact:true}).selectOption('row');
+    const chart=page.locator('.dg__selection-chart');
+    await expect(chart.locator('[data-chart-series]')).toHaveCount(2);
+    await expect(chart.locator('path')).toHaveCount(2);
+    await expect(chart.locator('circle')).toHaveCount(4);
+    await page.getByLabel('Названия рядов',{exact:true}).selectOption('id');
+    await expect(page.locator('.dg__chart-legend button').first()).toContainText('126048312');
+    await page.locator('.dg__chart-legend button').first().click();
+    await expect(chart.locator('[data-chart-series]')).toHaveCount(1);
+    await page.locator('.dg__chart-legend button').first().click();
+    await page.getByLabel('Тип графика').selectOption('bar');
+    await expect(chart.locator('rect')).toHaveCount(4);
+    await page.getByLabel('Данные',{exact:true}).selectOption('column');
+    await expect(chart.locator('[data-chart-series]')).toHaveCount(2);
+    await expect(chart.locator('rect')).toHaveCount(4);
+});
+
+test('dynamic formula schema loads, survives refresh failure and stays separate from personal settings', async({page})=>{
+    let label='Статус КПФ', fail=false;
+    await page.route('**/dynamic-schema.json',route=>route.fulfill(fail?{status:500}:{json:{version:1,columns:[
+        {id:'shared:status',label,expression:'IF([profit]<0;"Убыток";"Прибыль")',valueType:'text',category:'Общие формулы'},
+    ]}}));
+    await page.goto('/?schema');
+    await expect(page.getByText('Схема загружена',{exact:true})).toBeVisible();
+    await page.locator('.vt').evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await expect(header(page,'shared:status')).toContainText('Статус КПФ');
+    await expect(cell(page,'shared:status')).toHaveText('Убыток');
+    await settings(page,'Формулы');
+    await expect(page.getByRole('button',{name:/Статус КПФ ·/})).toBeDisabled();
+    await page.getByLabel('Название колонки').fill('Личный статус');
+    await page.getByLabel('Тип результата').selectOption('text');
+    await page.getByLabel('Выражение').fill('CONCAT([shared:status];"!")');
+    await button(page,'Добавить колонку').click();
+    const download=page.waitForEvent('download');
+    await button(page,'Скачать схему формул').click();
+    expect((await download).suggestedFilename()).toBe('formula-schema.json');
+    await button(page,'Готово').click();
+    await page.locator('.vt').evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await expect(cell(page,'calc:1')).toHaveText('Убыток!');
+    const local=await page.evaluate(()=>JSON.parse(localStorage.getItem('virtual-table.demo.7')!));
+    expect(local.formulas.map((f:{id:string})=>f.id)).toEqual(['calc:1']);
+    fail=true;
+    await button(page,'Обновить схему').click();
+    await expect(page.getByText('Схема недоступна',{exact:true})).toBeVisible();
+    await expect(cell(page,'shared:status')).toHaveText('Убыток');
+    fail=false;label='Обновлённый статус';
+    await button(page,'Обновить схему').click();
+    await expect(header(page,'shared:status')).toContainText(label);
+    await expect(cell(page,'calc:1')).toHaveText('Убыток!');
+});
+
+test('aggregate formula editor, real preview, group HAVING and persisted weighted summaries',async({page})=>{
+    const {makeRows}=await import('../demo/products.js');
+    const data=makeRows(100);
+    const total=(rows:typeof data)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(
+        rows.reduce((n,r)=>n+r.profit,0)/rows.reduce((n,r)=>n+r.turnover,0)*100);
+    const groups=new Map<string,typeof data>();
+    for(const row of data){if(!groups.has(row.brand))groups.set(row.brand,[]);groups.get(row.brand)!.push(row);}
+    const ranked=[...groups].sort((a,b)=>b[1].reduce((n,r)=>n+r.profit,0)-a[1].reduce((n,r)=>n+r.profit,0));
+    const winner=ranked[0], threshold=ranked[1][1].reduce((n,r)=>n+r.profit,0);
+    await page.getByLabel('Строк в наборе').selectOption('100');
+    await settings(page,'Формулы');
+    await page.getByLabel('Название колонки').fill('Взвешенная маржа');
+    const rowEditor=page.getByLabel('Выражение',{exact:true});
+    await rowEditor.fill('[prof');
+    await expect(page.getByRole('group',{name:'Подсказки формулы'})).toContainText('profit');
+    await page.getByRole('group',{name:'Подсказки формулы'}).getByRole('button',{name:/\[profit\]/}).click();
+    await expect(rowEditor).toHaveValue('[profit]');
+    await rowEditor.fill('[profit]/[turnover]*100');
+    const totalEditor=page.getByLabel('Формула итогов (необязательно)');
+    await totalEditor.fill('[profit]');
+    await expect(button(page,'Добавить колонку')).toBeDisabled();
+    await totalEditor.fill('SUM([profit])/SUM([turnover])*100');
+    await button(page,'Предпросмотр на данных').click();
+    await expect(page.getByText('Итог: '+total(data),{exact:true})).toBeVisible();
+    await button(page,'Добавить колонку').click();
+    await tab(page,'Группировка').click();
+    await page.getByLabel('Добавить уровень').selectOption('brand');
+    await page.getByLabel('Показатель итога').selectOption('profit');
+    await button(page,'+ Фильтр группы').click();
+    await page.getByLabel('Значение',{exact:true}).fill(String(threshold));
+    await button(page,'Показать все итоги').click();
+    await button(page,'Свернуть все').click();
+    await button(page,'Готово').click();
+    await expect(page.locator('.dg__row-group')).toHaveCount(1);
+    await expect(page.locator('.dg__row-group')).toContainText(winner[0]);
+    await page.locator('.vt').evaluate(el=>el.scrollLeft=el.scrollWidth);
+    const overall=page.locator('.vt__summary-row [data-dg-column-id="calc:1"]');
+    const group=page.locator('.vt__group-summary-row [data-dg-column-id="calc:1"]');
+    await expect(overall).toHaveText(total(winner[1]));
+    await expect(group).toHaveText(total(winner[1]));
+    const pending=page.waitForEvent('download');
+    await page.locator('.dg__status').click({button:'right'});
+    await page.getByRole('menuitem',{name:'Данные',exact:true}).hover();
+    await page.getByRole('menuitem',{name:'Выгрузить в Excel',exact:true}).click();
+    const exported=await pending;
+    const {readFile}=await import('node:fs/promises');
+    const xml=(await readFile((await exported.path())!)).toString('utf8');
+    for(const row of winner[1])expect(xml).toContain('>'+row.id+'</t>');
+    for(const [,excluded] of ranked.slice(1))for(const row of excluded)expect(xml).not.toContain('>'+row.id+'</t>');
+    await page.reload();
+    await page.getByLabel('Строк в наборе').selectOption('100');
+    await expect(page.locator('.dg__row-group').first()).toContainText(winner[0]);
+    await page.locator('.vt').evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await expect(overall).toHaveText(total(winner[1]));
+    await page.locator('.dg__status').click({button:'right'});
+    await page.getByRole('menuitem',{name:'Группа',exact:true}).hover();
+    await page.getByRole('menuitem',{name:'Сбросить фильтры групп',exact:true}).click();
+    await expect(overall).toHaveText(total(data));
 });

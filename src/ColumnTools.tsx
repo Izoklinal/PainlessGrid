@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { AGGREGATES, own } from './gridModel.js';
 import type { GridState, ColumnOverride, Aggregate, FormatRule } from './gridModel.js';
 import { defaultRule } from './engine/format.js';
+import { setAllGroupTotals } from './engine/groups.js';
 import { patchColumns, toggleGroup } from './engine/columns.js';
-import { compileFormulas } from './engine/formulas.js';
+import { mergeFormulaDefinitions, readFormulaSchema } from './engine/formulaSchema.js';
+import { compileFormulas, parseFormula } from './engine/formulas.js';
 import type { Formula } from './engine/formulas.js';
 import type { SettingsColumn } from './GridSettings.js';
 import { GridIcon } from './GridIcon.js';
+import { FormulaEditor } from './FormulaEditor.js';
 
 type Change = (callback: (s: GridState) => GridState) => void;
 type Props = { columns: SettingsColumn[]; state: GridState; change: Change };
@@ -14,7 +17,7 @@ export const aggregates: Record<Aggregate, string> = {
     sum: 'Сумма', avg: 'Среднее', min: 'Минимум', max: 'Максимум', count: 'Количество заполненных',
     distinct: 'Количество уникальных', median: 'Медиана', weightedAvg: 'Взвешенное среднее',
 };
-export function GroupTools({ columns, state, change, expand }: Props & { expand: (expanded: boolean) => void }) {
+export function GroupTools({ columns, state, change, expand, customGroupSummary = false }: Props & { expand: (expanded: boolean) => void; customGroupSummary?: boolean }) {
     const levels = state.groupBy ?? [], summaries = state.groupSummaries ?? [];
     const update = (groupBy: string[]) => change(s => ({ ...s, groupBy }));
     const eligible = columns.filter(c => c.groupable && !levels.includes(c.id));
@@ -43,6 +46,13 @@ export function GroupTools({ columns, state, change, expand }: Props & { expand:
                 <button type="button" onClick={() => expand(false)}>Свернуть все</button>
                 <button type="button" onClick={() => update([])}>Снять группировку</button>
             </div>
+            <h3>Итоги групп</h3>
+            <div className="dg__line dg__wrap dg__actions">
+                <button type="button" onClick={() => change(s => setAllGroupTotals(s,true))}>Показать все итоги</button>
+                <button type="button" onClick={() => change(s => setAllGroupTotals(s,false))}>Скрыть все итоги</button>
+            </div>
+            <div className="dg__muted">Итог каждой группы можно включить или скрыть кнопкой Σ в её строке.</div>
+            {!customGroupSummary && <>
             <h3>Показатели в заголовках групп</h3>
             <div className="dg__visibility-list">
                 {columns.filter(c => c.hasValue && !c.hidden).map(c => <label key={c.id} className="dg__visibility-item dg__check">
@@ -53,6 +63,7 @@ export function GroupTools({ columns, state, change, expand }: Props & { expand:
                     }))} /><span className="dg__visibility-label">{c.label}</span>
                 </label>)}
             </div>
+            </>}
         </>}
     </>;
 }
@@ -206,30 +217,66 @@ export function FormatTools({ columns, state, change, current }: Props & { curre
     </>;
 }
 
-export function FormulaTools({ columns, state, change }: Props) {
+export type FormulaPreview = (definitions:readonly Formula[],id:string)=>{samples:string[];total?:string;count:number;error?:string};
+export function FormulaTools({ columns, state, change, managedFormulas, previewFormula }: Props & {managedFormulas?:readonly Formula[] | undefined;previewFormula?:FormulaPreview|undefined}) {
     const [target,setTarget] = useState('');
     const [label,setLabel] = useState('');
     const [expression,setExpression] = useState('');
+    const [totalExpression,setTotalExpression] = useState('');
+    const [preview,setPreview] = useState<ReturnType<FormulaPreview>|null>(null);
+    const [valueType,setValueType] = useState<NonNullable<Formula['valueType']>>('number');
     const [message,setMessage] = useState('');
     const formulas = state.formulas ?? [];
+    const managedIds=new Set(managedFormulas?.map(f=>f.id));
+    const all=mergeFormulaDefinitions(formulas,managedFormulas);
     const select = (f?: Formula) => {
-        setTarget(f?.id ?? ''); setLabel(f?.label ?? ''); setExpression(f?.expression ?? ''); setMessage('');
+        setTarget(f?.id ?? ''); setLabel(f?.label ?? ''); setExpression(f?.expression ?? ''); setTotalExpression(f?.totalExpression??''); setPreview(null); setValueType(f?.valueType ?? 'number'); setMessage('');
     };
     const source = columns.filter(c => !c.calculated).map(c => ({ id:c.id, width:c.width, ...(c.hasValue ? {getValue: () => 0} : {}) }));
-    const errors = compileFormulas(source, formulas).errors;
-    function save() {
+    const errors = compileFormulas(source, all, managedIds).errors;
+    function draft() {
         let id = target || 'calc:1';
         let serial = 1;
-        if (!target) while (columns.some(c => c.id === id) || formulas.some(f => f.id === id)) id = 'calc:' + ++serial;
-        const formula = { id, label:label.trim(), expression:expression.trim() };
-        const next = target ? formulas.map(f => f.id === id ? formula : f) : [...formulas, formula];
-        const issue = compileFormulas(source, next).errors.get(id);
-        if (issue) { setMessage(issue); return; }
-        change(s => ({ ...s, formulas: next }));
+        if (!target) while (columns.some(c => c.id === id) || all.some(f => f.id === id)) id = 'calc:' + ++serial;
+        const formula:Formula = { ...formulas.find(f=>f.id===id), id, label:label.trim(), expression:expression.trim(), valueType };
+        if(totalExpression.trim())formula.totalExpression=totalExpression.trim();
+        else delete formula.totalExpression;
+        return {id,next:target?formulas.map(f=>f.id===id?formula:f):[...formulas,formula]};
+    }
+    const proposed=draft();
+    const validation=expression.trim()
+        ? compileFormulas(source,mergeFormulaDefinitions(proposed.next,managedFormulas),managedIds).errors.get(proposed.id)
+        : undefined;
+    function save() {
+        if(managedIds.has(proposed.id))return;
+        if(label.length>200 || expression.length>1000 || totalExpression.length>1000){setMessage('Слишком длинное название или выражение.');return;}
+        if (validation) { setMessage(validation); return; }
+        change(s => ({ ...s, formulas: proposed.next }));
         select();
     }
+    function downloadSchema() {
+        if(errors.size){setMessage('Исправьте ошибки формул перед выгрузкой схемы.');return;}
+        try {
+            const schema=readFormulaSchema({version:1,columns:all.map(f=>{
+                if(managedIds.has(f.id))return f;
+                const o=own(state.columns,f.id);
+                return {...f,
+                    ...(o?.width!==undefined?{width:o.width}:{}),
+                    ...(o?.format?{format:o.format}:{}),
+                    ...(o?.decimals!==undefined?{decimals:o.decimals}:{}),
+                    ...(o?.aggregate!==undefined?{aggregate:o.aggregate}:{}),
+                    ...(o?.weightColumnId!==undefined?{weightColumnId:o.weightColumnId}:{}),
+                };
+            })});
+            const url=URL.createObjectURL(new Blob([JSON.stringify(schema,null,2)],{type:'application/json'}));
+            const a=document.createElement('a');a.href=url;a.download='formula-schema.json';document.body.append(a);a.click();a.remove();
+            window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+            setMessage('');
+        }catch(error){setMessage(error instanceof Error?error.message:'Ошибка выгрузки схемы');}
+    }
     function remove(id: string) {
-        if (formulas.some(f => f.id !== id && f.expression.includes('[' + id + ']'))) {
+        if(managedIds.has(id))return;
+        if (all.some(f => {try{return f.id!==id && (parseFormula(f.expression).references.includes(id) || Boolean(f.totalExpression && parseFormula(f.totalExpression,'total').references.includes(id)));}catch{return false;}})) {
             setMessage('На эту колонку ссылается другая формула. Сначала измените её.'); return;
         }
         change(s => {
@@ -241,33 +288,50 @@ export function FormulaTools({ columns, state, change }: Props) {
             }
             return { ...s, columns, filters, order:s.order.filter(k => k !== id), sort:s.sort.filter(r => r.columnId !== id),
                 formulas:formulas.filter(f => f.id !== id), groupBy:(s.groupBy ?? []).filter(k => k !== id),
-                groupSummaries:(s.groupSummaries ?? []).filter(k => k !== id) };
+                groupSummaries:(s.groupSummaries ?? []).filter(k => k !== id), groupFilters:(s.groupFilters??[]).filter(f=>f.levelId!==id&&f.columnId!==id) };
         });
         select();
     }
     return <>
         <h3>Вычисляемые колонки</h3>
-        {formulas.map(f => <div key={f.id} className="dg__level dg__sort-item">
-            <button type="button" className="dg__column-label" onClick={() => select(f)}>{f.label} · {f.expression}</button>
+        <button type="button" disabled={!all.length} onClick={downloadSchema}>Скачать схему формул</button>
+        {all.map(f => <div key={f.id} className="dg__level dg__sort-item">
+            <button type="button" className="dg__column-label" disabled={managedIds.has(f.id)} onClick={() => select(f)}>{f.label} · {f.expression}{f.totalExpression?' · Σ '+f.totalExpression:''}</button>
+            {managedIds.has(f.id) && <small>Общая</small>}
             {errors.has(f.id) && <small>{errors.get(f.id)}</small>}
-            <button type="button" className="dg__icon-button" aria-label={'Удалить ' + f.label} onClick={() => remove(f.id)}><GridIcon name="close" /></button>
+            {!managedIds.has(f.id) && <button type="button" className="dg__icon-button" aria-label={'Удалить ' + f.label} onClick={() => remove(f.id)}><GridIcon name="close" /></button>}
         </div>)}
         <h3>{target ? 'Изменить формулу' : 'Новая формула'}</h3>
-        <label className="dg__field">Название колонки<input value={label} onChange={e => setLabel(e.target.value)} /></label>
+        <label className="dg__field">Название колонки<input value={label} onChange={e => {setLabel(e.target.value);setPreview(null);}} /></label>
+        <label className="dg__field">Тип результата<select aria-label="Тип результата" value={valueType} onChange={e=>{setValueType(e.target.value as typeof valueType);setPreview(null);}}>
+            <option value="number">Число</option><option value="text">Текст</option><option value="boolean">Логический</option><option value="auto">Авто</option>
+        </select></label>
         <label className="dg__field">Вставить ссылку
-            <select value="" onChange={e => { if (e.target.value) setExpression(expression + '[' + e.target.value + ']'); }}>
+            <select value="" onChange={e => { if (e.target.value) {setExpression(expression + '[' + e.target.value + ']');setPreview(null);} }}>
                 <option value="">Выберите колонку…</option>
                 {columns.filter(c => c.hasValue && c.id !== target && !c.id.includes(']')).map(c =>
                     <option key={c.id} value={c.id}>{c.label} [{c.id}]</option>)}
             </select>
         </label>
-        <label className="dg__field">Выражение
-            <textarea rows={3} value={expression} placeholder="[profit] / [turnover] * 100" onChange={e => setExpression(e.target.value)} />
-        </label>
-        <p className="dg__muted">Доступны +, −, *, / и скобки. Пустое значение или деление на ноль даёт прочерк.</p>
+        <FormulaEditor label="Выражение" value={expression} placeholder="[profit] / [turnover] * 100"
+            columns={columns.filter(c=>c.hasValue&&c.id!==target)} onChange={v=>{setExpression(v);setPreview(null);setMessage('');}}/>
+        <FormulaEditor label="Формула итогов (необязательно)" value={totalExpression} total
+            placeholder="SUM([profit]) / SUM([turnover]) * 100"
+            columns={columns.filter(c=>c.hasValue)} onChange={v=>{setTotalExpression(v);setPreview(null);setMessage('');}}/>
+        <div className="dg__muted">Ctrl + пробел — подсказки. Аргументы через ;.</div>
+        <details className="dg__values"><summary>Справка по формулам итогов</summary>
+            <p className="dg__muted">Формула итогов действует для общего итога и групп; без неё применяется обычная агрегация колонки. SUMIF(выражение; условие), COUNTIF(условие), PERCENTILE(выражение; 0,95), STDDEV(выражение) — по всей совокупности.</p>
+        </details>
+        {validation?<p className="dg__muted" role="status">{validation}</p>:expression.trim()?<p className="dg__muted" role="status">Выражение корректно.</p>:null}
+        {previewFormula&&<button type="button" disabled={!expression.trim()||!!validation} onClick={()=>setPreview(previewFormula(proposed.next,proposed.id))}>Предпросмотр на данных</button>}
+        {preview&&<div className="dg__clause" role="status">{preview.error?preview.error:<>
+            <strong>Предпросмотр · строк: {preview.count}</strong>
+            <div>Первые значения: {preview.samples.length?preview.samples.join(' · '):'нет данных'}</div>
+            {preview.total!==undefined&&<div>Итог: {preview.total}</div>}
+        </>}</div>}
         {message && <p role="alert">{message}</p>}
         <div className="dg__line">
-            <button type="button" className="dg__primary" disabled={!label.trim() || !expression.trim()} onClick={save}>{target ? 'Сохранить формулу' : 'Добавить колонку'}</button>
+            <button type="button" className="dg__primary" disabled={!label.trim() || !expression.trim() || !!validation} onClick={save}>{target ? 'Сохранить формулу' : 'Добавить колонку'}</button>
             {target && <button type="button" onClick={() => select()}>Отмена</button>}
         </div>
     </>;

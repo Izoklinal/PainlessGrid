@@ -241,3 +241,17 @@
 .vt .vt__row--pinned-bottom > td { bottom: var(--vt-row-pin-offset); box-shadow: inset 0 2px var(--vt-resolved-accent); }
 .vt :is(.vt__row--pinned-top,.vt__row--pinned-bottom) > .vt__pinned { z-index: 7; }
 .vt .vt__summary-value { max-height: var(--vt-summary-height); }
+
+/* Per-group subtotals scroll with the body; only their pinned columns stick. */
+.vt .vt__group-summary-row > td.vt__group-summary {
+    height: var(--vt-summary-height);
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--vt-resolved-surface) 91%, var(--vt-resolved-accent));
+    color: var(--vt-text, var(--color-text, inherit));
+    font-weight: 650;
+    text-align: center;
+    padding: 0;
+    border-bottom: 1px solid var(--vt-resolved-border);
+    border-right: 1px solid var(--vt-resolved-border);
+}
+.vt .vt__group-summary-row .vt__pinned { position: sticky; z-index: 2; }

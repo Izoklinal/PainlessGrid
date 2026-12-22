@@ -24,7 +24,7 @@ export function PagedDataGrid<T,P=undefined>({ source, pageSize=100, debounceMs=
     });
     const grid=useRef<DataGridHandle>(null);
     const state=controlled ?? local;
-    const key=useMemo(()=>JSON.stringify(gridQuery(state,rest.columns)),[state.filters,state.search,state.sort,state.formulas,rest.columns]);
+    const key=useMemo(()=>JSON.stringify(gridQuery(state,rest.columns,rest.managedFormulas)),[state.filters,state.search,state.sort,state.formulas,rest.columns,rest.managedFormulas]);
     const [position,setPosition]=useState({key,limit,page:0});
     const page=position.key===key && position.limit===limit ? position.page : 0;
     const [refresh,setRefresh]=useState(0);

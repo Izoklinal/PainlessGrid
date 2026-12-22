@@ -1,5 +1,6 @@
 import { activeFilter, buildGridView, defaultGridState } from '../gridModel.js';
-import type { DataColumn, GridState } from '../gridModel.js';
+import type { DataColumn, GridState, FormulaDefinition } from '../gridModel.js';
+import { mergeFormulaDefinitions } from './formulaSchema.js';
 import { compileFormulas } from './formulas.js';
 
 export interface GridQuery {
@@ -14,20 +15,20 @@ export interface PageRequest extends GridQuery {
 }
 export interface PageResult<T> { rows: readonly T[]; total: number }
 export type PageSource<T> = (query:PageRequest, signal:AbortSignal) => Promise<PageResult<T>>;
-export function gridQuery<T>(state:GridState, columns: readonly DataColumn<T>[]):GridQuery {
+export function gridQuery<T>(state:GridState, columns: readonly DataColumn<T>[], managed?:readonly FormulaDefinition[]):GridQuery {
     const byId = new Map(columns.map(c=>[c.id,c]));
-    const formulas = state.formulas ?? [];
-    const calculated = new Set(compileFormulas(columns,formulas).computed.map(c=>c.id));
+    const formulas = mergeFormulaDefinitions(state.formulas,managed);
+    const calculated = new Map(compileFormulas(columns,formulas,new Set(managed?.map(f=>f.id))).computed.map(c=>[c.id,c]));
     return {
         filters: Object.fromEntries(Object.entries(state.filters).filter(([id,f])=>{
             const c=byId.get(id);
-            return activeFilter(f) && (calculated.has(id) || c?.getValue && c.filterable!==false);
+            return activeFilter(f) && ((calculated.get(id)?.filterable !== false && calculated.has(id)) || c?.getValue && c.filterable!==false);
         })),
         sort:state.sort.filter(rule=>{
             const c=byId.get(rule.columnId);
-            return calculated.has(rule.columnId) || c?.getValue && c.sortable!==false;
+            return (calculated.get(rule.columnId)?.sortable !== false && calculated.has(rule.columnId)) || c?.getValue && c.sortable!==false;
         }),
-        formulas, search:state.search?.trim() ?? '',
+        formulas:formulas.filter(f=>calculated.has(f.id)), search:state.search?.trim() ?? '',
     };
 }
 export function validatePage<T>(result:PageResult<T>, request:PageRequest) {

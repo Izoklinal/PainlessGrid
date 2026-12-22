@@ -11,6 +11,18 @@ const html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta n
 const notice = await readFile('THIRD_PARTY_NOTICES.md', 'utf8');
 await writeFile(out+'index.html', html + '\n<!--\n' + notice + '\n-->');
 if (!process.argv.includes('--build')) {
-    createServer((_,response) => { response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); response.end(html); })
+    createServer(async(request,response) => {
+        if(request.url?.split('?')[0]==='/dynamic-schema.json') {
+            try {
+                const schema=await readFile('demo/dynamic-schema.json','utf8');
+                response.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+                response.end(schema);
+            } catch {
+                response.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});response.end('Схема недоступна');
+            }
+            return;
+        }
+        response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); response.end(html);
+    })
         .listen(4187,'127.0.0.1',() => console.log('http://127.0.0.1:4187'));
 }

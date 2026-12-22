@@ -52,14 +52,63 @@ export interface PivotConfig {
     aggregate: Aggregate;
     weight: string;
 }
+export type FormulaValueType = 'number' | 'text' | 'boolean' | 'auto';
+export interface FormulaDefinition {
+    id: string;
+    label: string;
+    expression: string;
+    /** Group/overall formula; aggregate functions reduce original observations. */
+    totalExpression?: string;
+    valueType?: FormulaValueType;
+    category?: string;
+    width?: number;
+    format?: ValueFormat;
+    decimals?: number;
+    aggregate?: Aggregate | false;
+    weightColumnId?: string;
+    sortable?: boolean;
+    filterable?: boolean;
+}
+/** Validate untrusted JSON without accepting functions or arbitrary properties. */
+export function readFormulaDefinition(raw: unknown): FormulaDefinition {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Неверная конфигурация формулы.');
+    const f = raw as Record<string, unknown>;
+    if (typeof f.id !== 'string' || !/^[a-zA-Z0-9_:.-]{1,128}$/.test(f.id) ||
+        ['__proto__','constructor','prototype'].includes(f.id) || typeof f.label !== 'string' || !f.label.trim() || f.label.length > 200 ||
+        typeof f.expression !== 'string' || !f.expression.trim() || f.expression.length > 1000)
+        throw new Error('Неверные ID, название или выражение формулы.');
+    if (f.totalExpression !== undefined && (typeof f.totalExpression !== 'string' || f.totalExpression.length > 1000))
+        throw new Error('Неверное выражение итога.');
+    return { id:f.id, label:f.label.trim(), expression:f.expression,
+        ...(typeof f.totalExpression === 'string' && f.totalExpression.trim() ? {totalExpression:f.totalExpression} : {}),
+        ...(['number','text','boolean','auto'].includes(String(f.valueType)) && typeof f.valueType === 'string' ? {valueType:f.valueType as FormulaValueType} : {}),
+        ...(typeof f.category === 'string' && f.category.trim() ? {category:f.category.trim().slice(0,200)} : {}),
+        ...(typeof f.width === 'number' && Number.isFinite(f.width) ? {width:Math.max(48,Math.min(1200,Math.round(f.width)))} : {}),
+        ...(['number','rubles','percent','date'].includes(String(f.format)) && typeof f.format === 'string' ? {format:f.format as ValueFormat} : {}),
+        ...(typeof f.decimals === 'number' && Number.isFinite(f.decimals) ? {decimals:Math.max(0,Math.min(8,Math.round(f.decimals)))} : {}),
+        ...(f.aggregate === false || AGGREGATES.includes(f.aggregate as Aggregate) ? {aggregate:f.aggregate as Aggregate|false} : {}),
+        ...(typeof f.weightColumnId === 'string' && f.weightColumnId.length <= 128 ? {weightColumnId:f.weightColumnId} : {}),
+        ...(typeof f.sortable === 'boolean' ? {sortable:f.sortable} : {}),
+        ...(typeof f.filterable === 'boolean' ? {filterable:f.filterable} : {}),
+    };
+}
+export interface GroupFilter {
+    levelId: string;
+    columnId: string;
+    filter: ColumnFilter;
+}
 export interface GridState {
+    groupFilters?: GroupFilter[];
     pivot?: PivotConfig;
     order: string[];
     groupBy?: string[];
     groupSummaries?: string[];
+    /** Default visibility of per-group subtotal rows; overrides are keyed by group path. */
+    showGroupTotals?: boolean;
+    groupTotalOverrides?: Record<string, boolean>;
     collapsedGroups?: string[];
     search?: string;
-    formulas?: { id: string; label: string; expression: string }[];
+    formulas?: FormulaDefinition[];
     columns: Record<string, ColumnOverride>;
     filters: Record<string, ColumnFilter>;
     sort: SortRule[];
@@ -91,6 +140,8 @@ export interface DataColumn<T> extends GridLayoutColumn {
     getClipboardValue?: (row: T) => GridValue;
     /** Default: sum finite numeric getValue values. Set false for identifiers/percentages. */
     aggregate?: false | Aggregate | ((rows: readonly T[], context: AggregateContext<T>) => GridValue);
+    /** Compiled formula reducer; explicit per-column overrides still take priority. */
+    getTotal?: (rows:readonly T[])=>GridValue;
     weightColumnId?: string;
     groupable?: boolean;
     searchable?: boolean;
@@ -106,9 +157,9 @@ export const OPERATORS: readonly FilterOperator[] = [
 ];
 export const emptyFilter = (): ColumnFilter => ({ mode: 'and', clauses: [] });
 export const defaultGridState = (): GridState => ({
-    order: [], columns: {}, filters: {}, sort: [], groupBy: [], groupSummaries: [], collapsedGroups: [], search: '', formulas: [],
+    order: [], columns: {}, filters: {}, sort: [], groupBy: [], groupFilters: [], groupSummaries: [], collapsedGroups: [], search: '', formulas: [],
     rowHeight: null, rowHeights: {}, showFilters: true, showGroups: true,
-    scrollbars: 'auto', showRowNumbers: false, showTotals: false, rowPins: {},
+    scrollbars: 'auto', showRowNumbers: false, showTotals: false, rowPins: {}, showGroupTotals: false, groupTotalOverrides: {},
 });
 
 const object = (value: unknown): Record<string, unknown> =>
@@ -157,7 +208,7 @@ export function readGridState(value: unknown): GridState {
         if (text) result.color = text;
         return [id, result];
     }));
-    const filters = Object.fromEntries(Object.entries(object(input.filters)).map(([id, raw]) => {
+    const readFilter = (raw: unknown): ColumnFilter => {
         const f = object(raw);
         const clauses: FilterClause[] = Array.isArray(f.clauses) ? f.clauses.flatMap(rawClause => {
             const c = object(rawClause);
@@ -170,8 +221,14 @@ export function readGridState(value: unknown): GridState {
         }) : [];
         const group: ColumnFilter = { mode: f.mode === 'or' ? 'or' : 'and', clauses };
         if (Array.isArray(f.selectedKeys)) group.selectedKeys = stringList(f.selectedKeys);
-        return [id, group];
-    }));
+        return group;
+    };
+    const filters = Object.fromEntries(Object.entries(object(input.filters)).map(([id,raw]) => [id,readFilter(raw)]));
+    const groupFilters: GroupFilter[] = Array.isArray(input.groupFilters) ? input.groupFilters.flatMap(raw => {
+        const f = object(raw);
+        return typeof f.levelId === 'string' && typeof f.columnId === 'string'
+            ? [{levelId:f.levelId,columnId:f.columnId,filter:readFilter(f.filter)}] : [];
+    }) : [];
     const seen = new Set<string>();
     const sort: SortRule[] = Array.isArray(input.sort) ? input.sort.flatMap(raw => {
         const s = object(raw);
@@ -188,12 +245,16 @@ export function readGridState(value: unknown): GridState {
         ...(typeof pivot.row === 'string' && typeof pivot.column === 'string' && typeof pivot.value === 'string'
             ? { pivot:{ row:pivot.row, column:pivot.column, value:pivot.value, weight:typeof pivot.weight === 'string' ? pivot.weight : '',
                 aggregate:AGGREGATES.includes(pivot.aggregate as Aggregate) ? pivot.aggregate as Aggregate : 'sum' as const } } : {}),
-        groupBy: stringList(input.groupBy), groupSummaries: stringList(input.groupSummaries),
+        groupBy: stringList(input.groupBy), groupFilters, groupSummaries: stringList(input.groupSummaries),
+        showGroupTotals: input.showGroupTotals === true,
+        groupTotalOverrides: Object.fromEntries(Object.entries(object(input.groupTotalOverrides))
+            .filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')),
         collapsedGroups: stringList(input.collapsedGroups), search: typeof input.search === 'string' ? input.search : '',
         formulas: Array.isArray(input.formulas) ? input.formulas.flatMap(raw => {
-            const f = object(raw);
-            return typeof f.id === 'string' && f.id.startsWith('calc:') && typeof f.label === 'string' && f.label.trim() && typeof f.expression === 'string'
-                ? [{ id: f.id, label: f.label.trim(), expression: f.expression }] : [];
+            try {
+                const f = readFormulaDefinition(raw);
+                return f.id.startsWith('calc:') ? [f] : [];
+            } catch { return []; }
         }) : [],
         rowHeight: bounded(input.rowHeight, 24, 240) ?? null,
         rowHeights,
@@ -312,7 +373,7 @@ export function matchesFilter(value: GridValue, f: ColumnFilter) {
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-function compare(a: GridValue, b: GridValue, direction: SortRule['direction']) {
+export function compareGridValues(a: GridValue, b: GridValue, direction: SortRule['direction']) {
     const emptyA = a === null || a === undefined || a === '';
     const emptyB = b === null || b === undefined || b === '';
     if (emptyA || emptyB) return Number(emptyA) - Number(emptyB);
@@ -350,7 +411,7 @@ export function buildGridView<T>(
     const sort = (items: readonly T[]) => rules.length ? [...items].sort((a, b) => {
         const av = keys(a), bv = keys(b);
         for (let i = 0; i < rules.length; i++) {
-            const result = compare(av[i], bv[i], rules[i].direction);
+            const result = compareGridValues(av[i], bv[i], rules[i].direction);
             if (result) return result;
         }
         return 0;
@@ -488,7 +549,7 @@ export function columnTotals<T>(
     const result = new Map<string, GridValue>();
     for (const column of columns) {
         const override = own(overrides, column.id);
-        const mode = override?.aggregate ?? column.aggregate ?? 'sum';
+        const mode = override?.aggregate ?? column.getTotal ?? column.aggregate ?? 'sum';
         if (mode === false) continue;
         if (typeof mode === 'function') {
             const byId = new Map(allColumns.map(c => [c.id, c]));
