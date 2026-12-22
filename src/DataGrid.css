@@ -404,3 +404,8 @@
 .dg .vt__cell .vt__value:has(.dg__edit) { width:100%; }
 .dg__paged {display:flex; flex:1 1 0; min-height:0; min-width:0; flex-direction:column;}
 .dg.dg__page-nav { flex:0 0 auto; flex-flow:row wrap; gap:7px; align-items:center; padding:6px 0; border-top:1px solid var(--dg-border); }
+
+.dg button.dg__settings-launch { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+
+.dg__summary-label { display: flex; align-items: center; gap: 5px; justify-content: center; min-width: 0; }
+.dg button.dg__summary-expander { width: 24px; height: 24px; padding: 0; min-height: 24px; border: 0; background: transparent; }

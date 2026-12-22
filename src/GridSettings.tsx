@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { GridSettingsTab } from './gridTypes.js';
 import { AggregateTools, GroupTools, BatchTools, FormatTools, FormulaTools } from './ColumnTools.js';
 import { FacetPicker } from './FacetPicker.js';
 import type { Facet } from './engine/columns.js';
 import { createPortal } from 'react-dom';
 import { GridIcon } from './GridIcon.js';
 import { SizeField } from './SizeField.js';
-import { activeFilter, emptyFilter, own, OPERATORS, parsePreset, presetFile, readGridState } from './gridModel.js';
+import { pinGridRow, activeFilter, emptyFilter, own, OPERATORS, parsePreset, presetFile, readGridState } from './gridModel.js';
 import type { ColumnFilter, ColumnOverride, FilterOperator, GridState, GridPreset } from './gridModel.js';
 
 export interface SettingsColumn {
@@ -88,7 +89,7 @@ export function FilterEditor({ filter, onChange }: { filter: ColumnFilter; onCha
     );
 }
 
-export function GridDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function GridDialog({ title, children, onClose, portalTarget }: { title: string; children: ReactNode; onClose: () => void; portalTarget?: HTMLElement | undefined }) {
     const ref = useRef<HTMLDivElement>(null);
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
@@ -96,6 +97,7 @@ export function GridDialog({ title, children, onClose }: { title: string; childr
         const previous = document.activeElement;
         ref.current?.focus();
         const key = (event: globalThis.KeyboardEvent) => {
+            if (event.defaultPrevented) return;
             if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); }
             if (event.key === 'Tab' && ref.current) {
                 const controls = Array.from(ref.current.querySelectorAll<HTMLElement>(
@@ -120,7 +122,7 @@ export function GridDialog({ title, children, onClose }: { title: string; childr
                 {children}
             </div>
         </div>,
-        document.body,
+        portalTarget ?? document.body,
     );
 }
 
@@ -139,11 +141,13 @@ const TABS = [
 export type SettingsTab = typeof TABS[number]['id'];
 
 interface Props {
-    pivot: ReactNode; manual:boolean;
+    pivot: ReactNode; manual:boolean; customSummary?: boolean;
     fit: (ids: string[]) => void;
     expand: (expanded: boolean) => void;
     facets: (id: string) => Facet[];
-    initialTab?: SettingsTab | undefined;
+    initialTab?: string | undefined;
+    customTabs?: readonly GridSettingsTab[] | undefined;
+    portalTarget?: HTMLElement | undefined;
     presets: readonly GridPreset[];
     setPresets: (update: (previous: GridPreset[]) => GridPreset[]) => void;
     columns: SettingsColumn[];
@@ -158,7 +162,7 @@ interface Props {
     exportData: () => void;
     scroll: (position: 'top' | 'bottom' | 'left' | 'right') => void;
 }
-export function GridSettings({ columns, state, fit, expand, facets, pivot, manual, selectedId, initialTab = 'table', presets, setPresets, rowKey, rowHeight, change, move, close, reset, exportData, scroll }: Props) {
+export function GridSettings({ columns, state, fit, expand, facets, pivot, manual, customSummary, selectedId, initialTab = 'table', customTabs = [], portalTarget, presets, setPresets, rowKey, rowHeight, change, move, close, reset, exportData, scroll }: Props) {
     const [selected, setSelected] = useState(selectedId ?? columns[0]?.id ?? '');
     const [facetId, setFacetId] = useState('');
     const [query, setQuery] = useState('');
@@ -187,7 +191,19 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
         }
         return [...groups];
     }
-    const [tab, setTab] = useState<SettingsTab>(initialTab);
+    const occupied = new Set<string>(TABS.map(item => item.id));
+    const extraTabs = customTabs.filter(item => {
+        if (!item.id || occupied.has(item.id)) return false;
+        occupied.add(item.id);
+        return true;
+    });
+    const tabs = [
+        ...extraTabs.map(item => ({ id: item.id, label: item.label, icon: item.icon ?? <GridIcon name="table" /> })),
+        ...TABS.map(item => ({ ...item, icon: <GridIcon name={item.icon} /> })),
+    ];
+    const [requestedTab, setTab] = useState(initialTab);
+    const tab = tabs.some(item => item.id === requestedTab) ? requestedTab : 'table';
+    const customTab = extraTabs.find(item => item.id === tab);
     const tabId = useId();
     const eligible = columns.filter(c => tab === 'filters' ? c.canFilter : tab === 'sort' ? c.canSort : tab === 'format' ? c.hasValue : true);
     const current = eligible.find(c => c.id === selected) ?? eligible[0];
@@ -220,36 +236,37 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
     );
     const activeColumns = columns.filter(c => activeFilter(own(state.filters, c.id)));
     return (
-        <GridDialog title="Настройки таблицы" onClose={close}>
+        <GridDialog title="Настройки таблицы" onClose={close} portalTarget={portalTarget}>
             <div className="dg__settings-layout">
                 <nav className="dg__settings-tabs" role="tablist" aria-label="Разделы настроек" aria-orientation="vertical">
-                    {TABS.map((item, index) => (
+                    {tabs.map((item, index) => (
                         <button key={item.id} id={tabId + '-' + item.id} type="button" role="tab"
                             aria-label={item.label} aria-selected={tab === item.id} aria-controls={tabId + '-panel'}
                             tabIndex={tab === item.id ? 0 : -1}
                             className={'dg__settings-tab' + (tab === item.id ? ' is-active' : '')}
                             onClick={() => setTab(item.id)}
                             onKeyDown={event => {
-                                const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 :
-                                    ['ArrowDown', 'ArrowRight'].includes(event.key) ? (index + 1) % TABS.length :
-                                    ['ArrowUp', 'ArrowLeft'].includes(event.key) ? (index + TABS.length - 1) % TABS.length : -1;
+                                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+                                    ['ArrowDown', 'ArrowRight'].includes(event.key) ? (index + 1) % tabs.length :
+                                    ['ArrowUp', 'ArrowLeft'].includes(event.key) ? (index + tabs.length - 1) % tabs.length : -1;
                                 if (next < 0) return;
                                 event.preventDefault();
-                                setTab(TABS[next].id);
-                                document.getElementById(tabId + '-' + TABS[next].id)?.focus();
+                                setTab(tabs[next].id);
+                                document.getElementById(tabId + '-' + tabs[next].id)?.focus();
                             }}>
-                            <GridIcon name={item.icon} /><span>{item.label}</span>
+                            {item.icon}<span>{item.label}</span>
                             {item.id === 'filters' && activeColumns.length > 0 && <small>{activeColumns.length}</small>}
                             {item.id === 'sort' && state.sort.length > 0 && <small>{state.sort.length}</small>}
                         </button>
                     ))}
                 </nav>
                 <div key={tab} className="dg__settings-main" role="tabpanel" id={tabId + '-panel'} aria-labelledby={tabId + '-' + tab}>
+                    {customTab?.content}
                     {tab === 'table' && <>
                         <h3>Размеры и прокрутка</h3>
                         <div className="dg__settings-grid">
                             <label className="dg__check"><input type="checkbox" checked={Boolean(state.showRowNumbers)} onChange={e => change(s => ({ ...s, showRowNumbers: e.target.checked }))} /> Нумерация строк</label>
-                            <label className="dg__check"><input type="checkbox" checked={Boolean(state.showTotals)} onChange={e => change(s => ({ ...s, showTotals: e.target.checked }))} /> Итог</label>
+                            <label className="dg__check"><input type="checkbox" checked={Boolean(state.showTotals)} onChange={e => change(s => ({ ...s, showTotals: e.target.checked }))} /> Показывать строку итогов</label>
                         </div>
                     <div className="dg__settings-grid">
                         <SizeField label="Высота строк, px" value={state.rowHeight} fallback={rowHeight}
@@ -260,6 +277,19 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                             </select>
                         </label>
                     </div>
+                    <h3>Закреплённые строки</h3>
+                    {rowKey !== undefined && <div className="dg__line dg__wrap">
+                        <button type="button" onClick={() => change(s => pinGridRow(s,rowKey,'top'))}>Закрепить сверху</button>
+                        <button type="button" onClick={() => change(s => pinGridRow(s,rowKey,'bottom'))}>Закрепить снизу</button>
+                        <button type="button" disabled={!own(state.rowPins ?? {}, rowKey)} onClick={() => change(s => pinGridRow(s,rowKey,null))}>Открепить</button>
+                    </div>}
+                    {!Object.keys(state.rowPins ?? {}).length && <div className="dg__muted">Нет закреплённых строк. Выберите строку через контекстное меню.</div>}
+                    {Object.entries(state.rowPins ?? {}).map(([key, side]) => <div key={key} className="dg__preset-item">
+                        <strong title={key}>{key.slice(key.indexOf(':') + 1)}</strong>
+                        <span>{side === 'top' ? 'Сверху' : 'Снизу'}</span>
+                        <button type="button" onClick={() => change(s => pinGridRow(s,key,null))}>Открепить</button>
+                    </div>)}
+                    {!!Object.keys(state.rowPins ?? {}).length && <button type="button" onClick={() => change(s => ({...s,rowPins:{}}))}>Открепить все строки</button>}
                     {rowKey !== undefined && (
                         <SizeField key={rowKey} label="Высота выбранной строки, px" value={own(state.rowHeights, rowKey) ?? null}
                             fallback={state.rowHeight ?? rowHeight} min={24} max={240} allowDefault
@@ -383,6 +413,7 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
                     {tab === 'groups' && <>
                         <GroupTools columns={columns} state={state} change={change} expand={expand} />
                         <h3>Итоги по колонкам</h3>
+                        {customSummary && <div className="dg__muted">Общий итог задан приложением. Настройки расчёта ниже относятся к группам.</div>}
                         <label className="dg__check dg__actions"><input type="checkbox" checked={Boolean(state.showTotals)}
                             onChange={e => change(s => ({ ...s, showTotals:e.target.checked }))} /> Строка итогов</label>
                         {columnSelect}
@@ -454,9 +485,14 @@ export function GridSettings({ columns, state, fit, expand, facets, pivot, manua
             </div>
             <div className="dg__dialog-foot">
                 {manual && <small className="dg__muted">Аналитика по текущей странице</small>}
-                <button type="button" onClick={reset}>Сбросить настройки</button>
-                <button type="button" onClick={exportData}>Excel</button>
-                <button type="button" className="dg__primary" onClick={close}>Готово</button>
+                {customTab ? <>
+                    <button type="button" onClick={close}>Закрыть</button>
+                    {customTab.footer}
+                </> : <>
+                    <button type="button" onClick={reset}>Сбросить настройки</button>
+                    <button type="button" onClick={exportData}>Excel</button>
+                    <button type="button" className="dg__primary" onClick={close}>Готово</button>
+                </>}
             </div>
         </GridDialog>
     );

@@ -216,3 +216,30 @@ test('worker: paging, column sort across pages, quick filtering and debounced se
     await expect(nav).toContainText('167 / 167');
     await expect(page.locator('.dg__status')).toContainText('На странице: 67');
 });
+
+test('row pins persist, stay at both edges during scroll, and keep selection/counts correct',async({page})=>{
+    const vp=page.locator('.vt');
+    const first=await cell(page,'id',0).innerText(), second=await cell(page,'id',1).innerText();
+    const before=await page.locator('.vt__summary-row').innerText();
+    await cell(page,'id',0).click({button:'right'});
+    await page.getByText('Закрепить сверху',{exact:true}).click();
+    await expect(page.locator('.vt__row--pinned-top [data-dg-column-id="id"]')).toHaveText(first);
+    await cell(page,'id',1).click({button:'right'});
+    await page.getByText('Закрепить снизу',{exact:true}).click();
+    await expect(page.locator('.vt__row--pinned-bottom [data-dg-column-id="id"]')).toHaveText(second);
+    await vp.evaluate(el=>el.scrollTop=5000);
+    const top=page.locator('.vt__row--pinned-top td').first(), bottom=page.locator('.vt__row--pinned-bottom td').first();
+    await expect.poll(async()=>{const v=await vp.boundingBox(), t=await top.boundingBox(), b=await bottom.boundingBox();return !!v&&!!t&&!!b&&t.y>=v.y&&b.y+b.height<=v.y+v.height+2&&b.y>t.y}).toBe(true);
+    await expect.poll(()=>page.locator('.vt__summary-row').innerText()).toBe(before);
+    await expect(page.locator('.vt__row--pinned-top [data-dg-column-id="id"]')).toHaveAttribute('data-dg-row','0');
+    await expect(page.locator('.vt__row--pinned-bottom [data-dg-column-id="id"]')).toHaveAttribute('data-dg-row','9999');
+    await page.reload();
+    await expect(page.locator('.vt__row--pinned-top [data-dg-column-id="id"]')).toHaveText(first);
+    await expect(page.locator('.vt__row--pinned-bottom [data-dg-column-id="id"]')).toHaveText(second);
+    await settings(page,'Таблица');
+    await button(page,'Открепить все строки').click();
+    await button(page,'Готово').click();
+    await expect(page.locator('.vt__row--pinned-top,.vt__row--pinned-bottom')).toHaveCount(0);
+    await expect(cell(page,'id',0)).toHaveText(first);
+    await expect(cell(page,'id',1)).toHaveText(second);
+});

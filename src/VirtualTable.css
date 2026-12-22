@@ -215,7 +215,7 @@
 .vt .vt__summary-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 5px; }
 .vt .vt__summary-row .vt__pinned { position: sticky; z-index: 2; }
 .vt .vt__table--sticky-header .vt__summary-row th {
-    top: calc(var(--vt-group-height, 0px) + var(--vt-header-height) + var(--vt-filter-height, 0px));
+    top: var(--vt-summary-top, calc(var(--vt-group-height, 0px) + var(--vt-header-height) + var(--vt-filter-height, 0px)));
     z-index: 3;
 }
 .vt .vt__table--sticky-header .vt__summary-row .vt__pinned { z-index: 8; }
@@ -230,3 +230,14 @@
 @media (prefers-reduced-motion: reduce) {
     .vt .vt__preview-cell { transition: none; }
 }
+
+.vt .vt__row--pinned-top > td,
+.vt .vt__row--pinned-bottom > td {
+    position: sticky;
+    z-index: 3;
+    background-color: var(--vt-resolved-surface);
+}
+.vt .vt__row--pinned-top > td { top: var(--vt-row-pin-offset); box-shadow: inset 0 -2px var(--vt-resolved-accent); }
+.vt .vt__row--pinned-bottom > td { bottom: var(--vt-row-pin-offset); box-shadow: inset 0 2px var(--vt-resolved-accent); }
+.vt :is(.vt__row--pinned-top,.vt__row--pinned-bottom) > .vt__pinned { z-index: 7; }
+.vt .vt__summary-value { max-height: var(--vt-summary-height); }

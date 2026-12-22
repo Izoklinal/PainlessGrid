@@ -1,6 +1,6 @@
 import type { EditOptions, EditReason, GridEdit } from './engine/edit.js';
 import type { ReactNode, Ref } from 'react';
-import type { RowId } from './model.js';
+import type { RowId, RowPinSide } from './model.js';
 import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, TableViewport } from './types.js';
 import type { GridState, GridValue, DataColumn, Selection, TotalScope } from './gridModel.js';
 
@@ -30,13 +30,42 @@ export interface GridMenuItem {
     onSelect: () => void | Promise<void>;
 }
 
+/** Project-owned settings tab. IDs must be unique and must not overlap built-in tabs. */
+export interface GridSettingsTab {
+    id: string;
+    label: string;
+    icon?: ReactNode;
+    content: ReactNode;
+    /** Actions in the fixed dialog footer, instead of the built-in reset/export actions. */
+    footer?: ReactNode;
+}
+
+/** Owner-supplied summary nodes; independent of editing, selection and exports. */
+export interface GridSummaryRow {
+    id: string;
+    label: string;
+    height?: number;
+    renderCell: (columnId: string) => ReactNode;
+    children?: readonly GridSummaryRow[];
+}
+export interface GridSummaryContext<T> {
+    /** Retained roots, including parents retained by matching children. */
+    roots: readonly T[];
+    /** Matching rows in the configured totalScope, independent of expansion. */
+    getRows: () => readonly T[];
+}
+
 export interface DataGridHandle extends VirtualTableHandle {
     autoSizeColumns: (ids?: readonly string[], sampleSize?: number) => void;
     setGroupBy: (ids: readonly string[]) => void;
     expandAllGroups: (expand?: boolean) => void;
     clearSelection: () => void;
+    pinRow: (id: RowId, side: RowPinSide | null) => void;
+    clearRowPins: () => void;
     copySelection: () => Promise<void>;
     openSettings: (columnId?: string) => void;
+    openSettingsTab: (tabId: string) => void;
+    closeSettings: () => void;
     exportFiltered: () => Promise<void>;
     getState: () => GridState;
 }
@@ -49,7 +78,7 @@ export interface GridExport<T, P> {
 
 export interface DataGridProps<T, P = undefined> extends Omit<
     VirtualTableProps<T, P>,
-    'columns' | 'showGroups' | 'showFilters' | 'apiRef' | 'summary' | 'columnPreview' | 'rowLayout' | 'renderGroupRow' | 'renderColumnGroup'
+    'columns' | 'showGroups' | 'showFilters' | 'apiRef' | 'summary' | 'summaryRows' | 'rowPins' | 'columnPreview' | 'rowLayout' | 'renderGroupRow' | 'renderColumnGroup'
 > {
     columns: readonly GridColumn<T, P>[];
     /** Manual mode expects the owner to supply prefiltered, sorted rows. */
@@ -59,6 +88,13 @@ export interface DataGridProps<T, P = undefined> extends Omit<
     onStateChange?: (state: GridState) => void;
     storageKey?: string;
     gridRef?: Ref<DataGridHandle>;
+    /** Optional application-specific tabs, displayed before the standard grid tabs. */
+    settingsTabs?: readonly GridSettingsTab[];
+    settingsDefaultTab?: string;
+    /** Opt-in compact settings button in the status bar. */
+    showSettingsButton?: boolean;
+    /** Optional portal host for scoped themes. Defaults to document.body. */
+    settingsPortalTarget?: () => HTMLElement | null;
     /** Outer wrapper. className/style still belong to the virtual scroll viewport. */
     gridClassName?: string;
     /** Deprecated: the built-in toolbar was removed; context menu is always available. */
@@ -67,6 +103,8 @@ export interface DataGridProps<T, P = undefined> extends Omit<
     showExpanderColumn?: boolean;
     /** Aggregate only matching root rows by default, not their subtotals. */
     totalScope?: TotalScope;
+    /** Override the standard totals row with a tree of owner-provided summaries. */
+    getSummaryRows?: (context: GridSummaryContext<T>) => readonly GridSummaryRow[];
     selectable?: boolean;
     sortChildren?: boolean;
     exportFilename?: string;

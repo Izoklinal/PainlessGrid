@@ -1,4 +1,4 @@
-import type { LayoutColumn, PinSide, RowId } from './model.js';
+import type { LayoutColumn, PinSide, RowId, RowPinSide } from './model.js';
 
 export type GridValue = string | number | boolean | Date | null | undefined;
 export type FilterOperator = 'contains' | 'startsWith' | 'equals' | 'notEquals' |
@@ -70,6 +70,8 @@ export interface GridState {
     /** Optional for source compatibility with v3 controlled states. */
     showRowNumbers?: boolean;
     showTotals?: boolean;
+    /** Keys use keyForRow(id); rows are pinned only while present in the visible view. */
+    rowPins?: Record<string, RowPinSide>;
     scrollbars: 'auto' | 'always' | 'hidden';
 }
 export interface GridLayoutColumn extends LayoutColumn {
@@ -79,12 +81,16 @@ export interface GridLayoutColumn extends LayoutColumn {
     hideable?: boolean;
     resizable?: boolean;
 }
+export interface AggregateContext<T> {
+    columnId: string;
+    getValue: (row: T, columnId?: string) => GridValue;
+}
 export interface DataColumn<T> extends GridLayoutColumn {
     getValue?: (row: T) => GridValue;
     getExportValue?: (row: T) => GridValue;
     getClipboardValue?: (row: T) => GridValue;
     /** Default: sum finite numeric getValue values. Set false for identifiers/percentages. */
-    aggregate?: false | Aggregate | ((rows: readonly T[]) => GridValue);
+    aggregate?: false | Aggregate | ((rows: readonly T[], context: AggregateContext<T>) => GridValue);
     weightColumnId?: string;
     groupable?: boolean;
     searchable?: boolean;
@@ -102,7 +108,7 @@ export const emptyFilter = (): ColumnFilter => ({ mode: 'and', clauses: [] });
 export const defaultGridState = (): GridState => ({
     order: [], columns: {}, filters: {}, sort: [], groupBy: [], groupSummaries: [], collapsedGroups: [], search: '', formulas: [],
     rowHeight: null, rowHeights: {}, showFilters: true, showGroups: true,
-    scrollbars: 'auto', showRowNumbers: false, showTotals: false,
+    scrollbars: 'auto', showRowNumbers: false, showTotals: false, rowPins: {},
 });
 
 const object = (value: unknown): Record<string, unknown> =>
@@ -195,6 +201,9 @@ export function readGridState(value: unknown): GridState {
         showGroups: typeof input.showGroups === 'boolean' ? input.showGroups : defaults.showGroups,
         showRowNumbers: input.showRowNumbers === true,
         showTotals: input.showTotals === true,
+        rowPins: Object.fromEntries(Object.entries(object(input.rowPins)).filter(
+            (entry): entry is [string,RowPinSide] => /^(string|number):/.test(entry[0]) && (entry[1] === 'top' || entry[1] === 'bottom'),
+        )),
         scrollbars: input.scrollbars === 'always' || input.scrollbars === 'hidden' ? input.scrollbars : 'auto',
     };
 }
@@ -481,7 +490,14 @@ export function columnTotals<T>(
         const override = own(overrides, column.id);
         const mode = override?.aggregate ?? column.aggregate ?? 'sum';
         if (mode === false) continue;
-        if (typeof mode === 'function') { result.set(column.id, mode(rows)); continue; }
+        if (typeof mode === 'function') {
+            const byId = new Map(allColumns.map(c => [c.id, c]));
+            result.set(column.id, mode(rows, {
+                columnId: column.id,
+                getValue: (row, id = column.id) => byId.get(id)?.getValue?.(row),
+            }));
+            continue;
+        }
         if (!column.getValue) continue;
         const weightId = override?.weightColumnId ?? column.weightColumnId;
         const weight = mode === 'weightedAvg' ? allColumns.find(c => c.id === weightId)?.getValue : undefined;
@@ -537,4 +553,11 @@ export function parsePreset(value: unknown): GridPreset {
 }
 export function presetFile(preset: GridPreset) {
     return { format: 'virtual-table-preset', version: 1, name: preset.name, state: readGridState(preset.state) };
+}
+
+/** Store only explicit pins; null removes the override. */
+export function pinGridRow(state: GridState, key: string, side: RowPinSide | null): GridState {
+    const rowPins = { ...state.rowPins };
+    if (side === null) delete rowPins[key]; else rowPins[key] = side;
+    return { ...state, rowPins };
 }

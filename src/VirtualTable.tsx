@@ -14,6 +14,7 @@ import {
     buildRowModel,
     getWindow,
     positiveSize,
+    partitionPinnedRows,
 } from './model.js';
 import type { ColumnPosition, RowId, RowPosition } from './model.js';
 import type { CellContext, RowContext, VirtualColumn, VirtualTableProps, TableViewport, ScrollAlignment } from './types.js';
@@ -147,6 +148,7 @@ interface BodyRowProps<T, P> {
     indentSize: number;
     headerRows: number;
     physicalIndex: number;
+    rowPin?: { side: 'top' | 'bottom'; offset: number } | undefined;
     columnPreview: ColumnPreview<T, P>;
 }
 
@@ -158,7 +160,7 @@ function isInteractive(target: EventTarget | null): boolean {
 
 function BodyRow<T, P>({
     position, slots, toggle, prepareRow, getRowProps,
-    expandOnRowClick, expanderColumnId, expandLabel, renderExpander, indentSize, headerRows, physicalIndex, columnPreview,
+    expandOnRowClick, expanderColumnId, expandLabel, renderExpander, indentSize, headerRows, physicalIndex, columnPreview, rowPin,
 }: BodyRowProps<T, P>) {
     const prepared = useMemo(() => prepareRow?.(position.row), [prepareRow, position.row]);
     const toggleExpanded = useCallback(() => toggle(position.id), [toggle, position.id]);
@@ -191,12 +193,14 @@ function BodyRow<T, P>({
                 position.expanded && 'vt__row--expanded',
                 position.isLastInGroup && 'vt__row--group-end',
                 rowClickable && 'vt__row--clickable',
+                rowPin && 'vt__row--pinned-' + rowPin.side,
                 rowProps.className,
             )}
             style={{
                 ...rowProps.style,
                 height: position.height,
                 '--vt-row-height': `${position.height}px`,
+                ...(rowPin ? { '--vt-row-pin-offset': `${rowPin.offset}px` } : {}),
             } as CSSProperties}
             aria-rowindex={physicalIndex + headerRows + 1}
             aria-expanded={position.expandable ? position.expanded : undefined}
@@ -275,7 +279,7 @@ export function VirtualTable<T, P = undefined>({
     rows, columns, getRowId, getChildren, canExpand, rowLayout, renderGroupRow, renderColumnGroup,
     rowHeight = 48, headerHeight: headerHeightProp = 38,
     stickyHeader = true, showHeader = true,
-    showGroups = false, showFilters = false, groupHeaderHeight = 28, filterHeight = 34, summary, columnPreview,
+    showGroups = false, showFilters = false, groupHeaderHeight = 28, filterHeight = 34, summary, summaryRows, rowPins, columnPreview,
     apiRef, onViewportChange, containerProps,
     virtualization, minScrollableWidth = 80,
     expandedIds, defaultExpandedIds, onExpandedChange,
@@ -299,10 +303,11 @@ export function VirtualTable<T, P = undefined>({
         onExpandedChange?.(next);
     }, [expanded, expandedIds, onExpandedChange]);
 
-    const rowModel = useMemo<import('./model.js').RowLayout<T>>(() => rowLayout ?? buildRowModel({
+    const fullRowModel = useMemo<import('./model.js').RowLayout<T>>(() => rowLayout ?? buildRowModel({
         rows, getRowId, getChildren, canExpand, rowHeight, expandedIds: expanded,
     }), [rowLayout, rows, getRowId, getChildren, canExpand, rowHeight, expanded]);
 
+    const requestedPins = useMemo(() => partitionPinnedRows(fullRowModel, rowPins), [fullRowModel, rowPins]);
     const columnModel = useMemo(
         () => buildColumnModel(columns, viewport.width, minScrollableWidth),
         [columns, viewport.width, minScrollableWidth],
@@ -345,14 +350,36 @@ export function VirtualTable<T, P = undefined>({
     const groupHeight = hasGroups ? positiveSize(groupHeaderHeight, 28) : 0;
     const leafHeight = showHeader ? positiveSize(headerHeightProp, 38) : 0;
     const filtersHeight = hasFilters ? positiveSize(filterHeight, 34) : 0;
-    const summaryHeight = summary ? positiveSize(summary.height ?? 36, 36) : 0;
-    const headerHeight = groupHeight + leafHeight + filtersHeight + summaryHeight;
-    const headerRows = Number(showHeader) + Number(hasGroups) + Number(hasFilters) + Number(Boolean(summary));
-    const fullHeight = rowModel.totalHeight + headerHeight;
+    const summaries = summary ? [{ ...summary, id: 'legacy' }] : summaryRows ?? [];
+    let summaryHeight = 0;
+    const summaryLayout = summaries.map(item => {
+        const height = positiveSize(item.height ?? 36, 36);
+        const offset = groupHeight + leafHeight + filtersHeight + summaryHeight;
+        summaryHeight += height;
+        return { item, height, offset };
+    });
+    const baseHeaderHeight = groupHeight + leafHeight + filtersHeight + summaryHeight;
+    const headerRows = Number(showHeader) + Number(hasGroups) + Number(hasFilters) + summaries.length;
+    // If fixed areas would cover the viewport, all rows remain reachable and virtualized in normal flow.
+    const verticalSticky = stickyHeader && (!viewport.height ||
+        (!requestedPins.topHeight && !requestedPins.bottomHeight && !summaryRows?.length) ||
+        baseHeaderHeight + requestedPins.topHeight + requestedPins.bottomHeight + 48 <= viewport.height);
+    const pinned = useMemo(() => {
+        if (verticalSticky || (!requestedPins.top.length && !requestedPins.bottom.length)) return requestedPins;
+        const {top,body,bottom,topHeight,bottomHeight} = requestedPins;
+        return {top:[], bottom:[], topHeight:0, bottomHeight:0, body:{
+            positions:[...top, ...body.positions.map(p=>({...p,start:p.start+topHeight,end:p.end+topHeight})),
+                ...bottom.map(p=>({...p,start:p.start+topHeight+body.totalHeight,end:p.end+topHeight+body.totalHeight}))],
+            totalHeight:topHeight+body.totalHeight+bottomHeight,
+        }};
+    }, [requestedPins, verticalSticky]);
+    const rowModel = pinned.body;
+    const headerHeight = baseHeaderHeight + pinned.topHeight;
+    const fullHeight = rowModel.totalHeight + headerHeight + pinned.bottomHeight;
     const clampedTop = Math.min(Math.max(0, viewport.top), Math.max(0, fullHeight - viewport.height));
-    const headerVisible = stickyHeader ? headerHeight : Math.max(0, headerHeight - clampedTop);
-    const bodyHeight = Math.max(0, viewport.height - headerVisible);
-    const bodyTop = Math.max(0, clampedTop - (stickyHeader ? 0 : headerHeight));
+    const headerVisible = verticalSticky ? headerHeight : Math.max(0, headerHeight - clampedTop);
+    const bodyHeight = Math.max(0, viewport.height - headerVisible - (verticalSticky ? pinned.bottomHeight : 0));
+    const bodyTop = Math.max(0, clampedTop - (verticalSticky ? 0 : headerHeight));
 
     const rowWindow = getWindow(
         rowModel.positions, bodyTop, bodyHeight,
@@ -383,11 +410,13 @@ export function VirtualTable<T, P = undefined>({
         getViewport: () => viewport,
         scrollTo: options => wrapperRef.current?.scrollTo(options),
         scrollToRow: (id, align = 'nearest') => {
-            const row = rowModel.positions.find(p => !('kind' in p) && p.id === id);
+            const top = pinned.top.find(p => p.id === id), bottom = pinned.bottom.find(p => p.id === id);
+            if (verticalSticky && (top || bottom)) return;
+            const row = top ?? bottom ?? rowModel.positions.find(p => !('kind' in p) && p.id === id);
             const el = wrapperRef.current;
             if (!row || !el) return;
-            const offset = stickyHeader ? 0 : headerHeight;
-            const size = Math.max(1, el.clientHeight - (stickyHeader ? headerHeight : 0));
+            const offset = verticalSticky ? 0 : top ? baseHeaderHeight : bottom ? headerHeight + rowModel.totalHeight : headerHeight;
+            const size = Math.max(1, el.clientHeight - (verticalSticky ? headerHeight + pinned.bottomHeight : 0));
             el.scrollTo({ top: scrollOffset(row.start + offset, row.end + offset, el.scrollTop, size, align) });
         },
         scrollToColumn: (id, align = 'nearest') => {
@@ -397,7 +426,14 @@ export function VirtualTable<T, P = undefined>({
             const size = Math.max(1, el.clientWidth - columnModel.leftWidth - columnModel.rightWidth);
             el.scrollTo({ left: scrollOffset(column.start - columnModel.leftWidth, column.end - columnModel.leftWidth, el.scrollLeft, size, align) });
         },
-    }), [rowModel, columnModel, viewport, stickyHeader, headerHeight]);
+    }), [rowModel, columnModel, viewport, verticalSticky, headerHeight, baseHeaderHeight, pinned]);
+
+    const renderDataRow = (position: RowPosition<T>, index: number, rowPin?: { side: 'top' | 'bottom'; offset: number }) =>
+        <MemoBodyRow key={typeof position.id + ':' + position.id}
+            physicalIndex={index} position={position} slots={slots} toggle={toggle} prepareRow={prepareRow}
+            getRowProps={getRowProps} expandOnRowClick={expandOnRowClick} expanderColumnId={expanderColumnId}
+            expandLabel={expandLabel} renderExpander={renderExpander} indentSize={indentSize}
+            headerRows={headerRows} columnPreview={columnPreview} rowPin={rowPin} />;
 
     return (
         <div
@@ -410,7 +446,7 @@ export function VirtualTable<T, P = undefined>({
                 <div className="vt__empty">{emptyState}</div>
             ) : (
                 <table
-                    className={joinClasses('vt__table', stickyHeader && 'vt__table--sticky-header', tableClassName)}
+                    className={joinClasses('vt__table', verticalSticky && 'vt__table--sticky-header', tableClassName)}
                     style={{
                         width: columnModel.totalWidth,
                         '--vt-header-height': `${leafHeight}px`,
@@ -419,13 +455,13 @@ export function VirtualTable<T, P = undefined>({
                         '--vt-summary-height': `${summaryHeight}px`,
                     } as CSSProperties}
                     aria-label={ariaLabel}
-                    aria-rowcount={rowModel.positions.length + headerRows}
+                    aria-rowcount={fullRowModel.positions.length + headerRows}
                     aria-colcount={columnModel.positions.length}
                 >
                     <colgroup>
                         {slots.map(slot => <col key={slot.key} style={{ width: slot.width }} />)}
                     </colgroup>
-                    {(showHeader || summary) && (
+                    {(showHeader || summaries.length > 0) && (
                         <thead>
                             {hasGroups && (
                                 <tr className="vt__group-row" aria-rowindex={1}>
@@ -473,7 +509,7 @@ export function VirtualTable<T, P = undefined>({
                                 })}
                             </tr>}
                             {hasFilters && (
-                                <tr className="vt__filter-row" aria-rowindex={headerRows - Number(Boolean(summary))}>
+                                <tr className="vt__filter-row" aria-rowindex={headerRows - summaries.length}>
                                     {slots.map(slot => {
                                         if (slot.kind === 'gap') return <th key={slot.key} className="vt__column-gap" aria-hidden="true" />;
                                         const position = slot.position;
@@ -488,28 +524,31 @@ export function VirtualTable<T, P = undefined>({
                                     })}
                                 </tr>
                             )}
-                            {summary && <tr className="vt__summary-row" aria-rowindex={headerRows}>
+                            {summaryLayout.map(({ item, height, offset }, i) => <tr key={item.id} className="vt__summary-row" aria-rowindex={headerRows - summaries.length + i + 1}
+                                style={{ '--vt-summary-height': `${height}px`, '--vt-summary-top': `${offset}px` } as CSSProperties}>
                                 {slots.map(slot => slot.kind === 'gap'
                                     ? <th key={slot.key} className="vt__column-gap" aria-hidden="true" />
                                     : <th key={slot.key} data-dg-column-id={slot.position.column.id} className={joinClasses('vt__summary', pinClass(slot.position), previewClass(columnPreview, slot.position.column.id))}
                                         style={{ ...pinStyle(slot.position), ...previewStyle(columnPreview, slot.position.column.id) }} aria-colindex={slot.position.index + 1}>
-                                        <div className="vt__summary-value">{summary.renderCell(slot.position.column, slot.position.index)}</div>
+                                        <div className="vt__summary-value">{item.renderCell(slot.position.column, slot.position.index)}</div>
                                     </th>)}
-                            </tr>}
+                            </tr>)}
                         </thead>
                     )}
                     <tbody>
                         {!rows.length && (
-                            <tr aria-hidden="true">
+                            <tr>
                                 <td colSpan={Math.min(1000, slots.length)} className="vt__empty-cell">
                                     <div className="vt__empty">{emptyState}</div>
                                 </td>
                             </tr>
                         )}
+                        {pinned.top.map((position, i) => renderDataRow(position, i,
+                            verticalSticky ? { side: 'top', offset: baseHeaderHeight + position.start } : undefined))}
                         <SpacerRow height={topGap} columns={slots.length} />
                         {visibleRows.map((position, i) => 'kind' in position ? (
                             <tr key={'group:' + position.id} className="vt__data-group"
-                                aria-expanded={position.expanded} aria-rowindex={rowWindow.start + i + headerRows + 1}
+                                aria-expanded={position.expanded} aria-rowindex={pinned.top.length + rowWindow.start + i + headerRows + 1}
                                 style={{ height: position.height }}>
                                 {Array.from({ length: Math.ceil(slots.length / 1000) }, (_, n) =>
                                     <td key={n} colSpan={Math.min(1000, slots.length - n * 1000)}>
@@ -519,24 +558,11 @@ export function VirtualTable<T, P = undefined>({
                                     </td>)}
                             </tr>
                         ) : (
-                            <MemoBodyRow
-                                key={typeof position.id + ':' + position.id}
-                                physicalIndex={rowWindow.start + i}
-                                position={position}
-                                slots={slots}
-                                toggle={toggle}
-                                prepareRow={prepareRow}
-                                getRowProps={getRowProps}
-                                expandOnRowClick={expandOnRowClick}
-                                expanderColumnId={expanderColumnId}
-                                expandLabel={expandLabel}
-                                renderExpander={renderExpander}
-                                indentSize={indentSize}
-                                headerRows={headerRows}
-                                columnPreview={columnPreview}
-                            />
+                            renderDataRow(position, pinned.top.length + rowWindow.start + i)
                         ))}
                         <SpacerRow height={bottomGap} columns={slots.length} />
+                        {pinned.bottom.map((position, i) => renderDataRow(position, pinned.top.length + rowModel.positions.length + i,
+                            verticalSticky ? { side: 'bottom', offset: pinned.bottomHeight - position.end } : undefined))}
                     </tbody>
                 </table>
             )}

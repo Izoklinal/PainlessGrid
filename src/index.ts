@@ -9,11 +9,11 @@ export type {
     PinSide,
 } from './types.js';
 export { DataGrid } from './DataGrid.js';
-export type { DataGridProps, DataGridHandle, GridColumn, GridContext, GridMenuItem, GridExport } from './gridTypes.js';
+export type { DataGridProps, DataGridHandle, GridColumn, GridContext, GridMenuItem, GridExport, GridSettingsTab, GridSummaryRow, GridSummaryContext } from './gridTypes.js';
 export type { GridState, GridValue, ColumnFilter, FilterClause, FilterOperator, SortRule, ColumnOverride, Selection, TotalScope, GridPreset } from './gridModel.js';
 export { defaultGridState, readGridState, buildGridView, applyColumns, columnTotals, totalRows, parsePreset, presetFile } from './gridModel.js';
 export { buildXlsx, downloadXlsx } from './xlsx.js';
-export type { VirtualTableHandle, TableViewport, ScrollAlignment } from './types.js';
+export type { VirtualTableHandle, TableViewport, ScrollAlignment, VirtualSummaryRow } from './types.js';
 export * from './core.js';
 export { PagedDataGrid } from './PagedDataGrid.js';
 export type { PagedDataGridProps } from './PagedDataGrid.js';

@@ -233,3 +233,32 @@ export interface RowLayout<T> {
     positions: (RowPosition<T> | GroupPosition)[];
     totalHeight: number;
 }
+
+/** Row pin keys distinguish numeric and string IDs. */
+export type RowPinSide = 'top' | 'bottom';
+export type RowPins = Readonly<Record<string, RowPinSide>>;
+
+export function partitionPinnedRows<T>(layout: RowLayout<T>, pins?: RowPins) {
+    const top: RowPosition<T>[] = [], bottom: RowPosition<T>[] = [];
+    if (!pins || !Object.keys(pins).length) return { top, bottom, body: layout, topHeight: 0, bottomHeight: 0 };
+    const middle: RowLayout<T>['positions'] = [];
+    for (const p of layout.positions) {
+        const key = typeof p.id + ':' + String(p.id);
+        const pin = 'kind' in p || !Object.prototype.hasOwnProperty.call(pins,key) ? undefined : pins[key];
+        if (!('kind' in p) && pin === 'top') top.push(p);
+        else if (!('kind' in p) && pin === 'bottom') bottom.push(p);
+        else middle.push(p);
+    }
+    if (!top.length && !bottom.length) return { top, bottom, body: layout, topHeight: 0, bottomHeight: 0 };
+    let index = 0;
+    const rebase = <R extends RowPosition<T> | GroupPosition>(positions: R[]) => {
+        let height = 0;
+        const result = positions.map(p => {
+            const start = height; height += p.height;
+            return { ...p, start, end: height, ...('kind' in p ? {} : { index: index++ }) } as R;
+        });
+        return { positions: result, totalHeight: height };
+    };
+    const t = rebase(top), body = rebase(middle), b = rebase(bottom);
+    return { top: t.positions, body, bottom: b.positions, topHeight: t.totalHeight, bottomHeight: b.totalHeight };
+}

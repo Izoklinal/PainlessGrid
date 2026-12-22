@@ -2,6 +2,7 @@ import { useMemo, useCallback, useState } from 'react';
 import { allFilteredRows, applyColumns, buildGridView, columnTotals, keyForRow, own, valueText } from './gridModel.js';
 import type { ColumnOverride, GridState, GridValue, TotalScope } from './gridModel.js';
 import type { DataGridProps, GridColumn } from './gridTypes.js';
+import { partitionPinnedRows } from './model.js';
 import type { RowId } from './model.js';
 import { createFormatter, foldColumns, getFacets, scopedRows } from './engine/columns.js';
 import { compilePaint } from './engine/format.js';
@@ -17,9 +18,10 @@ export function labelOf<T, P>(column: GridColumn<T, P>) {
 const defaultLabel = (v: GridValue) => typeof v === 'number' ? decimal.format(v) : valueText(v);
 type Props<T,P> = Pick<DataGridProps<T,P>, 'rows' | 'columns' | 'getRowId' | 'getChildren' | 'canExpand'> & {
     queryMode: 'client'|'manual'; state: GridState; sortChildren: boolean; totalScope: TotalScope;
+    customSummary: boolean;
     expanded: ReadonlySet<RowId>; rowHeight: NonNullable<DataGridProps<T,P>['rowHeight']>;
 };
-export function useGridData<T,P>({ rows, columns: base, getRowId, getChildren, canExpand, queryMode, state, sortChildren, expanded, totalScope, rowHeight }: Props<T,P>) {
+export function useGridData<T,P>({ rows, columns: base, getRowId, getChildren, canExpand, queryMode, state, sortChildren, expanded, totalScope, rowHeight, customSummary }: Props<T,P>) {
     const formulas = useMemo(() => compileFormulas(base, state.formulas), [base, state.formulas]);
     const columns = useMemo<readonly GridColumn<T,P>[]>(() => formulas.computed.length ? [...base,
         ...formulas.computed.map((c): GridColumn<T,P> => ({
@@ -60,9 +62,9 @@ export function useGridData<T,P>({ rows, columns: base, getRowId, getChildren, c
         return value == null ? '' : agg === 'count' || agg === 'distinct' ? defaultLabel(value) :
             (styles.get(id)?.format ?? defaultLabel)(value);
     }, [options, styles, columns]);
-    const totals = useMemo(() => state.showTotals
+    const totals = useMemo(() => state.showTotals && !customSummary
         ? columnTotals(scopedRows(view.rows,view,sourceChildren,totalScope),columns,options)
-        : new Map<string, GridValue>(), [state.showTotals, view, columns, totalScope, sourceChildren, options]);
+        : new Map<string, GridValue>(), [state.showTotals, customSummary, view, columns, totalScope, sourceChildren, options]);
     const levels = useMemo(() => groupColumns<T,GridColumn<T,P>>(columns, state.groupBy), [columns, state.groupBy]);
     const [expansion, setExpansion] = useState(expandedGroups);
     const expandAllGroups = useCallback((expand = true) => setExpansion({ collapsed: !expand, exceptions: new Set() }), []);
@@ -77,10 +79,15 @@ export function useGridData<T,P>({ rows, columns: base, getRowId, getChildren, c
             return selected.flatMap(c => values.has(c.id) ? [labelOf(c) + ' · ' + displayTotal(c.id, values.get(c.id))] : []);
         };
     }, [columns,summaryKey,view,sourceChildren,totalScope,options,displayTotal]);
-    const { layout, data } = useMemo(() => groupedLayout({
+    const { layout, data: originalData } = useMemo(() => groupedLayout({
         rows: view.rows, getRowId, getChildren: view.getChildren, canExpand: filteredCanExpand,
         expandedIds: expanded, rowHeight: effectiveHeight,
     }, levels, expansion, summarize), [view, getRowId, filteredCanExpand, expanded, effectiveHeight, levels, expansion, summarize]);
+    const data = useMemo(() => {
+        if (!state.rowPins || !Object.keys(state.rowPins).length) return originalData;
+        const pinned = partitionPinnedRows(layout, state.rowPins);
+        return [...pinned.top, ...pinned.body.positions.filter((p): p is import('./model.js').RowPosition<T> => !('kind' in p)), ...pinned.bottom];
+    }, [layout, originalData, state.rowPins]);
     const linearRows = useMemo(() => data.map(p => p.row), [data]);
     const rowSignature = useMemo(() => JSON.stringify(data.map(p => p.id)), [data]);
     const renderGroupRow = useCallback((group: import('./model.js').GroupPosition) => {

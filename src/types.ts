@@ -6,7 +6,7 @@ import type {
     TdHTMLAttributes,
     ThHTMLAttributes,
 } from 'react';
-import type { LayoutColumn, RowId, RowPosition } from './model.js';
+import type { LayoutColumn, RowId, RowPosition, RowPins } from './model.js';
 
 export type { RowId, PinSide } from './model.js';
 
@@ -60,8 +60,17 @@ export interface VirtualTableHandle {
     scrollToColumn: (id: string, align?: ScrollAlignment) => void;
 }
 
+export interface VirtualSummaryRow<T, P = undefined> {
+    id: string;
+    height?: number;
+    renderCell: (column: VirtualColumn<T, P>, index: number) => ReactNode;
+}
+
 export interface VirtualTableProps<T, P = undefined> {
     /** Optional precomputed layout to share virtual geometry with selection. */
+    rowPins?: RowPins | undefined;
+    /** Fixed summary rows in visual order; ignored when the legacy summary is supplied. */
+    summaryRows?: readonly VirtualSummaryRow<T,P>[] | undefined;
     rowLayout?: import('./model.js').RowLayout<T>;
     renderGroupRow?: (group: import('./model.js').GroupPosition) => ReactNode;
     renderColumnGroup?: (label: string) => ReactNode;
