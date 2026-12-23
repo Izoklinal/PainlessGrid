@@ -1,0 +1,124 @@
+# Модульный Grid (первый этап)
+
+Один React-компонент, явные импорты модулей, без глобальной регистрации и без неявного импорта аналитики.
+Существующий DataGrid/PainlessGrid/PagedDataGrid не изменяет контракт и остаётся вариантом для сложных таблиц; перенос его возможностей в модули — отдельный этап.
+
+## Минимальный грид
+
+```tsx
+import { Grid, type GridColumn } from '@izoklinal/painlessgrid/base';
+import '@izoklinal/painlessgrid/base.css';
+
+type User = { id: number; login: string };
+const columns: GridColumn<User>[] = [
+    { id: 'id', header: 'ID', width: 90, getValue: row => row.id },
+    { id: 'login', header: 'Логин', width: 180, grow: 1, getValue: row => row.login },
+];
+const getRowId = (row: User) => row.id;
+
+export function Users({ rows }: { rows: readonly User[] }) {
+    return <Grid rows={rows} columns={columns} getRowId={getRowId} />;
+}
+```
+
+Нет обязательного renderCell: по умолчанию используется текстовое представление getValue.
+Задавайте renderCell для пользовательской разметки, label — для нетекстового заголовка.
+Сортировка, фильтры и экспорт используют исходное getValue/getExportValue.
+Обе оси виртуализируются независимо от количества строк. Контролируйте высоту области прокрутки через style или className (по умолчанию min(65vh, 640px)).
+pin, hidden, grow, group, align, rowHeight, getRowProps, prepareRow, apiRef и virtualization работают через общий VirtualTable. showGroups включает объединённые заголовки.
+
+## Preset Mini
+
+```tsx
+import { Grid } from '@izoklinal/painlessgrid/base';
+import { MiniModules } from '@izoklinal/painlessgrid/presets/mini';
+import '@izoklinal/painlessgrid/base.css';
+import '@izoklinal/painlessgrid/presets/mini.css';
+
+// rows, columns, getRowId — как выше
+<Grid rows={rows} columns={columns} getRowId={getRowId} modules={MiniModules} />
+```
+
+Мини — это не новый компонент, а список из четырёх модулей:
+
+| Импорт | Экспорт | Реализованное поведение |
+|---|---|---|
+| /sorting | SortingModule | Цикл ASC → DESC → сброс; Shift добавляет критерий; пустые значения в конце |
+| /filtering | FilteringModule | Быстрый фильтр под заголовком: регистронезависимое вхождение, между колонками AND |
+| /resizing | ResizingModule | Перетаскивание края, предпросмотр линии, фиксированный размер после отпускания; стрелки на клавиатуре; Escape отменяет жест |
+| /status | StatusModule | Видимое количество строк после фильтрации, общее количество и видимые колонки |
+| /excel | ExcelModule, createExcelModule(filename) | Не входит в Mini. Экспорт видимых колонок и всей отфильтрованной/отсортированной плоской выборки одним листом XLSX, не только текущего viewport |
+
+Чтобы подключить ровно одну функцию, импортируйте её напрямую, а не из Mini:
+
+```tsx
+import { Grid } from '@izoklinal/painlessgrid/base';
+import { SortingModule } from '@izoklinal/painlessgrid/sorting';
+import '@izoklinal/painlessgrid/base.css';
+import '@izoklinal/painlessgrid/sorting.css';
+
+const modules = [SortingModule];
+// Grid принимает modules={modules}
+```
+
+CSS для sorting, filtering, resizing и excel поставляется отдельными entrypoint с суффиксом .css.
+Mini CSS уже содержит стили sorting/filtering/resizing, не импортируйте их повторно. Status использует базовый CSS.
+При добавлении Excel:
+
+```tsx
+import { MiniModules } from '@izoklinal/painlessgrid/presets/mini';
+import { createExcelModule } from '@izoklinal/painlessgrid/excel';
+import '@izoklinal/painlessgrid/excel.css';
+
+const modules = [...MiniModules, createExcelModule('users.xlsx')];
+```
+
+## Собственный модуль
+
+```tsx
+import type { GridModule } from '@izoklinal/painlessgrid/base';
+
+type User = { id: number; login: string };
+const ActiveRowsModule: GridModule<User> = {
+    id: 'app.active-rows',
+    requires: ['status'],
+    renderStatus: ({ rows }) => <span>Записей: {rows.length}</span>,
+};
+// modules={[...MiniModules, ActiveRowsModule]}
+```
+
+Контракт GridModule<T, P>:
+- id уникален в пределах экземпляра грида; requires перечисляет явно подключённые зависимости (ошибка при отсутствии, повторе или цикле).
+- filterRows, sortRows — чистые преобразования массива в этом порядке, независимо от порядка перечисления модулей. Внутри каждой фазы соблюдается порядок зависимостей.
+- decorateColumns — чистая композиция колонок, после фильтрации/сортировки. Декораторы должны сохранять чужие props и содержимое, если это возможно. Если модулю требуется вычисляемая колонка для фильтрации, текущего контракта недостаточно.
+- renderToolbar/renderStatus — возвращают ReactNode. Для hooks возвращайте отдельный компонент JSX, не вызывайте hooks прямо в callback.
+- showFilters — запрашивает второй ряд заголовков.
+- В ModuleContext доступны rows (текущая выборка), sourceRows (исходные строки), columns, getRowId и индивидуальная ячейка состояния модуля: getState(fallback), updateState(fallback, updater). Обновлять состояние только из обработчиков событий; состояние не должно мутироваться. При удалении/возврате модуля с тем же id в одном mounted Grid его состояние сохраняется. Между экземплярами оно не разделяется.
+
+Модули не должны зависеть от глобальной регистрации или импортировать весь пакет. Держите массив modules, columns, rows, getRowId стабильными, где возможно.
+
+## Ограничения первого этапа
+
+- Grid/mini пока для плоских клиентских данных. Сложные условия, фасеты, групповая аналитика, итоги, контекстное меню, персистентные пресеты, редактирование, выделение диапазонов, графики, worker/server модели остаются в DataGrid/PagedDataGrid. Не переводите существующие аналитические таблицы автоматически.
+- Состояние новых модулей пока локально на время монтирования; нет сериализации, управляемого состояния, совместимости с GridState или API импорта пресетов. Контракт модулей экспериментальный в серии 0.x.
+- Установка одного npm-пакета содержит исходно собранные файлы всех модулей. Экономия относится к импортируемому клиентскому коду и CSS, не к размеру npm tarball. В сборке Vite/esbuild/Rollup используйте ESM subpaths. Использование полного DataGrid на том же маршруте может загрузить его код независимо от Mini.
+- React остаётся peer dependency. Независимые от React функции фильтрации, сортировки и сравнения общие с прежним headless core.
+
+## Проверка размера
+
+npm run verify пакует и устанавливает библиотеку в изолированного потребителя, затем собирает base, sorting, mini, mini+excel, full с esbuild minify и измеряет gzip без React/ReactDOM.
+Проверяются лимиты base 8500 байт JS gzip, mini и sorting 12000, mini+excel 14000; CSS не более 4096. Также тест проверяет отсутствие Excel и аналитической UI в Mini и отсутствующих базовых модулей в Base/Sorting.
+
+Локальные измерения первого этапа (не скачивание npm-пакета):
+
+| Вариант | JS gzip, байт | CSS gzip, байт |
+|---|---:|---:|
+| Base | 6628 | 1836 |
+| Sorting | 7352 | 1904 |
+| Mini | 8797 | 2029 |
+| Mini + Excel | 10691 | 2057 |
+| Full DataGrid | 55664 | 6482 |
+
+Точные размеры зависят от сборщика, версии, импортов приложения и настроек minify.
+
+Демо: npm run demo → ссылка «Модульный грид» или /?mini. Есть два независимых экземпляра и переключатели Mini/Excel, данные 10/1000/100000 строк.

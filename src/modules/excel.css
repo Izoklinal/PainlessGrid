@@ -1,0 +1,5 @@
+.pg .pg__export {
+    border: 1px solid var(--vt-border, var(--color-border, #dce1e6));
+    padding: 5px 12px; border-radius: 5px; background: var(--vt-surface, var(--color-surface, #fff));
+    color: inherit; font: inherit; cursor: pointer;
+}

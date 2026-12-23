@@ -1,0 +1,20 @@
+.pg {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    color: var(--vt-text, var(--color-text, #1d2730));
+    font: inherit;
+    font-size: var(--vt-font-size, 12px);
+}
+.pg > .vt { flex: 1 1 auto; }
+.pg__toolbar, .pg__status {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 6px 8px;
+}
+.pg__toolbar { justify-content: flex-end; }
+.pg__status { color: var(--vt-muted, var(--color-text-muted, #697681)); }

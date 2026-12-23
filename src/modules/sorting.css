@@ -1,0 +1,7 @@
+.pg .pg__sort {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    width: 100%; min-width: 0; border: 0; padding: 0; background: transparent;
+    color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
+}
+.pg .pg__sort > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.pg .pg__sort-indicator { color: var(--vt-resolved-accent); flex: 0 0 auto; }

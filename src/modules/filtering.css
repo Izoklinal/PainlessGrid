@@ -1,0 +1,6 @@
+.pg .pg__filter {
+    box-sizing: border-box; width: 100%; min-width: 0; height: 24px; padding: 2px 6px;
+    border: 1px solid var(--vt-resolved-border); border-radius: 4px; background: var(--vt-resolved-surface);
+    color: inherit; font: inherit;
+}
+.pg .pg__filter:focus { outline: 1px solid var(--vt-resolved-accent); outline-offset: -1px; }

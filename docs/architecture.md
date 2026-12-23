@@ -2,7 +2,7 @@
 
 Репозиторий независим от wbMonitor. Не переносим сюда расчёт комиссий, карточки WB/Ozon и запросы к БД. Публичный интерфейс описывается TypeScript-типами, бизнес-логика передаётся адаптерами.
 
-## Текущая структура, не планируемая реорганизация
+## Текущая структура
 
 | Слой | Файлы |
 |---|---|
@@ -16,6 +16,8 @@
 | Взаимодействия заголовков | src/headerGestures.ts, src/ColumnDragPreview.tsx |
 | Графики/экспорт | src/SelectionChart.tsx, src/engine/chart.ts, src/xlsx.ts |
 | Пагинация и Worker | src/PagedDataGrid.tsx, src/workerSource.ts |
+| Модульный Grid | src/base.ts, src/modular/, src/modules/, src/presets/ |
+| Общие примитивы запросов | src/engine/values.ts, src/engine/filtering.ts, src/engine/sorting.ts |
 | Внешний API | src/index.ts, src/gridTypes.ts, src/core.ts |
 | Тесты | tests/, e2e/, scripts/check-package.mjs |
 
@@ -47,3 +49,5 @@
 ## ADR
 
 Нетривиальные решения фиксируем отдельным файлом docs/adr/NNNN-title.md: контекст, решение, альтернативы, последствия. Решение о единственном источнике кода — [0001](adr/0001-single-source.md).
+
+Модульная ветка UI описана в [руководстве](modular-grid.md) и [ADR 0002](adr/0002-modular-grid.md). Она использует тот же VirtualTable, но не импортирует полный DataGrid.

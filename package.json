@@ -22,6 +22,58 @@
     "./style.css": {
       "types": "./dist/style.css.d.ts",
       "default": "./dist/style.css"
+    },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "import": "./dist/base.js"
+    },
+    "./base.css": {
+      "types": "./dist/base.css.d.ts",
+      "default": "./dist/base.css"
+    },
+    "./sorting": {
+      "types": "./dist/modules/sorting.d.ts",
+      "import": "./dist/modules/sorting.js"
+    },
+    "./sorting.css": {
+      "types": "./dist/modules/sorting.css.d.ts",
+      "default": "./dist/modules/sorting.css"
+    },
+    "./filtering": {
+      "types": "./dist/modules/filtering.d.ts",
+      "import": "./dist/modules/filtering.js"
+    },
+    "./filtering.css": {
+      "types": "./dist/modules/filtering.css.d.ts",
+      "default": "./dist/modules/filtering.css"
+    },
+    "./resizing": {
+      "types": "./dist/modules/resizing.d.ts",
+      "import": "./dist/modules/resizing.js"
+    },
+    "./resizing.css": {
+      "types": "./dist/modules/resizing.css.d.ts",
+      "default": "./dist/modules/resizing.css"
+    },
+    "./status": {
+      "types": "./dist/modules/status.d.ts",
+      "import": "./dist/modules/status.js"
+    },
+    "./excel": {
+      "types": "./dist/modules/excel.d.ts",
+      "import": "./dist/modules/excel.js"
+    },
+    "./excel.css": {
+      "types": "./dist/modules/excel.css.d.ts",
+      "default": "./dist/modules/excel.css"
+    },
+    "./presets/mini": {
+      "types": "./dist/presets/mini.d.ts",
+      "import": "./dist/presets/mini.js"
+    },
+    "./presets/mini.css": {
+      "types": "./dist/presets/mini.css.d.ts",
+      "default": "./dist/presets/mini.css"
     }
   },
   "sideEffects": [

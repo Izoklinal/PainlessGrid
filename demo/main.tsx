@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { DataGrid, useFormulaSchema } from '../src/index.js';
 import type { DataGridHandle, GridColumn, GridState, GridEdit, GridValue } from '../src/index.js';
 import './style.css';
+import { MiniDemo } from './mini.js';
 
 import { brands, makeRows } from './products.js';
 import type { Product } from './products.js';
@@ -72,6 +73,7 @@ function Demo() {
                 {location.protocol!=='file:' && <a href={schemaMode?'?local':'?schema'}>{schemaMode?'Обычная таблица':'Динамическая схема'}</a>}
                 {schemaMode && <><button type="button" onClick={schema.reload}>Обновить схему</button>
                     <span role="status">{schema.error || (schema.loading?'Загрузка схемы':'Схема загружена')}</span></>}
+                <a href="?mini">Модульный грид</a>
                 <a href={source?'?local':'?worker'}>{source?'Локальная таблица':'Постраничный режим'}</a>
                 {!source && <label>Строк в наборе <select aria-label="Строк в наборе" value={count} onChange={e=>setCount(Number(e.target.value))}>
                     {[100,10000,100000].map(n=><option key={n} value={n}>{number.format(n)}</option>)}
@@ -85,4 +87,4 @@ function Demo() {
         </section>
     </>;
 }
-createRoot(document.getElementById('root')!).render(<Demo />);
+createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('mini') ? <MiniDemo /> : <Demo />);
