@@ -86,3 +86,7 @@ if(!advancedChangelog.includes(advancedItem))await writeFile(changelogPath,advan
 const advancedReadme=await readFile(readmePath,'utf8');
 if(!advancedReadme.includes('### Расширенная фильтрация'))await writeFile(readmePath,advancedReadme.trimEnd()+'\n\n### Расширенная фильтрация\n\n'+
     'Подключайте /advanced-filtering и /advanced-filtering.css. Расширенный модуль заменяет быстрые фильтры Mini при совместной установке. См. [руководство](docs/modular-advanced-filtering.md).\n');
+
+const advancedUiItem='- Модульный Grid: компактный быстрый фильтр с кнопкой-воронкой и немодальным редактором условий/значений; быстрый поиск сочетается с расширенными фильтрами.';
+const advancedUiChangelog=await readFile(changelogPath,'utf8');
+if(!advancedUiChangelog.includes(advancedUiItem))await writeFile(changelogPath,advancedUiChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+advancedUiItem+'\n'));

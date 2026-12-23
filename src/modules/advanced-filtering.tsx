@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { GridIcon } from '../GridIcon.js';
 import type { GridMenuTarget, InteractionContext, ModuleContext, ResolvedGridColumn } from '../modular/types.js';
 import { activeAdvancedFilter, advancedOperators, defaultAdvancedFilter, emptyAdvancedFilters, filterAdvancedRows,
     getAdvancedFacets, readAdvancedFilters, replaceAdvancedFilter, validAdvancedClause } from '../engine/advancedFiltering.js';
@@ -18,7 +21,7 @@ export interface AdvancedFilteringOptions {
     showSearch?:boolean;
 }
 const OPEN='pg.advanced-filtering.open';
-type OpenFilter={columnId:string;x?:number;y?:number}|null;
+type OpenFilter={columnId:string;anchor?:HTMLElement|undefined}|null;
 const names:Record<AdvancedFilterOperator,string>={
     contains:'Содержит',notContains:'Не содержит',startsWith:'Начинается с',endsWith:'Заканчивается на',
     equals:'Равно',notEquals:'Не равно',in:'В списке',empty:'Пусто',notEmpty:'Не пусто',
@@ -105,6 +108,7 @@ function Editor<T,P>({ctx,state,column,commit,close}:{ctx:ModuleContext<T,P>;sta
     },[ctx.sourceRows,column.getValue]);
     const apply=()=>{commit(replaceAdvancedFilter(state,draft));close?.();};
     return <div className="pg__af-body">
+        {!close&&<label className="pg__af-mode">Быстрый фильтр<input value={draft.quick??''} onChange={e=>setDraft({...draft,quick:e.target.value})}/></label>}
         <div className="pg__af-tabs"><button type="button" aria-pressed={tab==='conditions'} onClick={()=>setTab('conditions')}>Условия ({draft.clauses.length})</button>
             <button type="button" aria-pressed={tab==='values'} onClick={()=>setTab('values')}>Значения{draft.selectedKeys!==undefined?' ('+draft.selectedKeys.length+')':''}</button></div>
         {tab==='conditions'?<ClauseEditor filter={draft} change={setDraft} initialType={initialType}/>:<Facets ctx={ctx} state={state} draft={draft} change={setDraft}/>}
@@ -115,28 +119,47 @@ function Editor<T,P>({ctx,state,column,commit,close}:{ctx:ModuleContext<T,P>;sta
         </div>
     </div>;
 }
-function Dialog<T,P>({ctx,state,column,commit,close,position}:{ctx:ModuleContext<T,P>;state:AdvancedFilterState;column:ResolvedGridColumn<T,P>;commit:Change;close:()=>void;position:NonNullable<OpenFilter>}){
-    const ref=useRef<HTMLDialogElement>(null);
+function Dialog<T,P>({ctx,state,column,commit,close,position}:{ctx:InteractionContext<T,P>;state:AdvancedFilterState;column:ResolvedGridColumn<T,P>;commit:Change;close:()=>void;position:NonNullable<OpenFilter>}){
+    const ref=useRef<HTMLDivElement>(null),closeRef=useRef(close);
+    closeRef.current=close;
+    const dismiss=()=>{closeRef.current();position.anchor?.focus({preventScroll:true});};
     useLayoutEffect(()=>{
-        const el=ref.current!;el.showModal();
+        const el=ref.current!,anchor=position.anchor;
         const reposition=()=>{
-            if(position.x===undefined||position.y===undefined)return;
-            const r=el.getBoundingClientRect();
-            el.style.left=Math.max(8,Math.min(position.x,window.innerWidth-r.width-8))+'px';
-            el.style.top=Math.max(8,Math.min(position.y,window.innerHeight-r.height-8))+'px';
-            el.style.margin='0';el.style.right='auto';el.style.bottom='auto';
+            const rect=anchor?.isConnected?anchor.getBoundingClientRect():null;
+            const margin=8,gap=6,below=rect?window.innerHeight-rect.bottom-gap-margin:window.innerHeight-2*margin;
+            const above=rect?rect.top-gap-margin:0;
+            const placeAbove=Boolean(rect&&below<Math.min(el.scrollHeight,360)&&above>below);
+            el.style.maxHeight=Math.max(0,rect?(placeAbove?above:below):below)+'px';
+            const width=el.offsetWidth,height=el.offsetHeight;
+            el.style.left=Math.max(margin,Math.min(rect?rect.right-width:(window.innerWidth-width)/2,window.innerWidth-width-margin))+'px';
+            el.style.top=Math.max(margin,rect?(placeAbove?rect.top-gap-height:rect.bottom+gap):(window.innerHeight-height)/2)+'px';
         };
         reposition();
         const observer=new ResizeObserver(reposition);observer.observe(el);
-        window.addEventListener('resize',reposition);
-        return ()=>{observer.disconnect();window.removeEventListener('resize',reposition);if(el.open)el.close();};
+        const outside=(e:PointerEvent)=>{if(e.target instanceof Node&&!el.contains(e.target)&&!anchor?.contains(e.target))closeRef.current();};
+        const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeRef.current();anchor?.focus({preventScroll:true});}};
+        const scroll=(e:Event)=>{if(!(e.target instanceof Node&&el.contains(e.target)))closeRef.current();};
+        const resize=()=>closeRef.current();
+        document.addEventListener('pointerdown',outside,true);
+        document.addEventListener('keydown',key,true);
+        window.addEventListener('scroll',scroll,true);
+        window.addEventListener('resize',resize);
+        el.querySelector<HTMLButtonElement>('.pg__af-tabs button')?.focus({preventScroll:true});
+        return ()=>{observer.disconnect();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key,true);window.removeEventListener('scroll',scroll,true);window.removeEventListener('resize',resize);};
     },[position]);
-    return <dialog ref={ref} className="pg__af-dialog" aria-label={'Фильтр: '+column.label} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{
-        if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
-    }}>
-        <header><strong>{column.label}</strong><button type="button" aria-label="Закрыть фильтр" className="pg__af-square" onClick={close}>×</button></header>
-        <Editor ctx={ctx} state={state} column={column} commit={commit} close={close}/>
-    </dialog>;
+    const viewport=ctx.getTable()?.getElement();
+    const computed=viewport?getComputedStyle(viewport):null;
+    const theme=computed?{font:computed.font,color:computed.color,colorScheme:computed.colorScheme,
+        '--pg-af-surface':computed.getPropertyValue('--vt-resolved-surface'),
+        '--pg-af-border':computed.getPropertyValue('--vt-resolved-border'),
+        '--pg-af-accent':computed.getPropertyValue('--vt-resolved-accent'),
+        '--pg-af-on-accent':computed.getPropertyValue('--color-on-primary')||'#fff',
+    } as CSSProperties:undefined;
+    return createPortal(<div ref={ref} className="pg__af-dialog" role="dialog" aria-label={'Фильтр: '+column.label} style={theme}>
+        <header><strong>{column.label}</strong><button type="button" aria-label="Закрыть фильтр" className="pg__af-square" onClick={dismiss}><GridIcon name="close"/></button></header>
+        <Editor ctx={ctx} state={state} column={column} commit={commit} close={dismiss}/>
+    </div>,document.body);
 }
 function SettingsPanel<T,P>({ctx,state,commit}:{ctx:ModuleContext<T,P>;state:AdvancedFilterState;commit:Change}){
     const [id,setId]=useState(''),[query,setQuery]=useState('');
@@ -174,9 +197,17 @@ export function createAdvancedFilteringModule(options:AdvancedFilteringOptions={
             return columns.map(c=>{
                 if(!c.getValue||c.filterable===false)return c;
                 const f=byId.get(c.id),active=activeAdvancedFilter(f);
-                return {...c,filterContent:<button type="button" className="pg__af-trigger" aria-label={'Расширенный фильтр: '+c.label} aria-pressed={active} onClick={e=>{
-                    const r=e.currentTarget.getBoundingClientRect();open(ctx,{columnId:c.id,x:r.left,y:r.bottom+4});
-                }}><span>{active?'Условий: '+(f!.clauses.length+(f!.selectedKeys!==undefined?1:0)):'Условия'}</span><span aria-hidden="true">⌄</span></button>};
+                const position=ctx.getInteractionState<OpenFilter>(OPEN,null);
+                return {...c,filterContent:<div className="pg__af-quick-filter">
+                    <input type="text" aria-label={'Быстрый фильтр: '+c.label} value={f?.quick??''}
+                        onChange={e=>change(ctx,replaceAdvancedFilter(state,{...(f??defaultAdvancedFilter(c.id)),quick:e.target.value}))}
+                        onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}/>
+                    <button type="button" className="pg__af-trigger" data-pg-af-column={c.id}
+                        aria-label={'Расширенный фильтр: '+c.label} title="Расширенный фильтр" aria-pressed={active}
+                        aria-haspopup="dialog" aria-expanded={position?.columnId===c.id} onClick={e=>{
+                            open(ctx,position?.columnId===c.id?null:{columnId:c.id,anchor:e.currentTarget});
+                        }}><GridIcon name="filter"/></button>
+                </div>};
             });
         },
         renderInteraction<T,P>(ctx:InteractionContext<T,P>){
@@ -192,7 +223,7 @@ export function createAdvancedFilteringModule(options:AdvancedFilteringOptions={
             const state=read(ctx),col=target.kind==='table'?undefined:columnsOf(ctx).find(c=>c.id===target.columnId);
             const row=target.kind==='cell'?ctx.rows[ctx.rowIndex.get(target.rowId)??-1]:undefined;
             return [
-                ...(col?[{id:'open',group:'Данные',label:'Настроить фильтр',run:()=>open(ctx,{columnId:col.id})},
+                ...(col?[{id:'open',group:'Данные',label:'Настроить фильтр',run:()=>open(ctx,{columnId:col.id,anchor:Array.from(ctx.getTable()?.getElement()?.querySelectorAll<HTMLButtonElement>('.pg__af-trigger')??[]).find(el=>el.dataset.pgAfColumn===col.id)})},
                     {id:'clear-one',group:'Данные',label:'Сбросить фильтр столбца',disabled:!state.filters.some(f=>f.columnId===col.id),run:()=>change(ctx,replaceAdvancedFilter(state,defaultAdvancedFilter(col.id)))}]:[]),
                 ...(col&&row!==undefined?[{id:'exact',group:'Данные',label:'Фильтр по значению ячейки',run:()=>change(ctx,replaceAdvancedFilter(state,{...defaultAdvancedFilter(col.id),selectedKeys:[valueKey(col.getValue!(row))]}))}]:[]),
                 {id:'clear',group:'Данные',label:'Сбросить фильтры',disabled:!state.filters.length&&!state.search,run:()=>change(ctx,emptyAdvancedFilters)},

@@ -10,6 +10,8 @@ export interface AdvancedColumnFilter {
     columnId: string;
     mode: 'and' | 'or';
     clauses: AdvancedFilterClause[];
+    /** Case-insensitive substring search, intersected with clauses and facets. */
+    quick?: string;
     /** Undefined = all values, [] = no values. Intersected with conditions. */
     selectedKeys?: string[];
 }
@@ -81,7 +83,7 @@ export function compileAdvancedClause(c:AdvancedFilterClause):(value:GridValue)=
     };
 }
 export function activeAdvancedFilter(f:AdvancedColumnFilter|undefined):boolean {
-    return Boolean(f&&(f.clauses.length||f.selectedKeys!==undefined));
+    return Boolean(f&&(f.quick?.trim()||f.clauses.length||f.selectedKeys!==undefined));
 }
 export function replaceAdvancedFilter(state:AdvancedFilterState,filter:AdvancedColumnFilter):AdvancedFilterState {
     return {...state,filters:[...state.filters.filter(f=>f.columnId!==filter.columnId),...(activeAdvancedFilter(filter)?[filter]:[])]};
@@ -108,14 +110,16 @@ export function readAdvancedFilters(raw:unknown):AdvancedFilterState {
             clauses.push(clause);
         }
         if(f.selectedKeys!==undefined&&(!Array.isArray(f.selectedKeys)||f.selectedKeys.some(k=>typeof k!=='string')))return fail();
-        filters.push({columnId:f.columnId,mode:f.mode,clauses,...(Array.isArray(f.selectedKeys)?{selectedKeys:[...new Set<string>(f.selectedKeys)]}:{})});
+        if(f.quick!==undefined&&typeof f.quick!=='string')return fail();
+        filters.push({columnId:f.columnId,mode:f.mode,clauses,...(typeof f.quick==='string'?{quick:f.quick}:{}),...(Array.isArray(f.selectedKeys)?{selectedKeys:[...new Set<string>(f.selectedKeys)]}:{})});
     }
     return {version:1,search:s.search,filters};
 }
 
 function compileColumn(f:AdvancedColumnFilter){
     const tests=f.clauses.map(compileAdvancedClause),keys=f.selectedKeys===undefined?null:new Set(f.selectedKeys);
-    return (value:GridValue)=>(!keys||keys.has(valueKey(value)))&&(!tests.length||(f.mode==='or'?tests.some(t=>t(value)):tests.every(t=>t(value))));
+    const quick=lower(f.quick);
+    return (value:GridValue)=>(!quick||lower(value).includes(quick))&&(!keys||keys.has(valueKey(value)))&&(!tests.length||(f.mode==='or'?tests.some(t=>t(value)):tests.every(t=>t(value))));
 }
 export function filterAdvancedRows<T>(rows:readonly T[],columns:readonly DataColumn<T>[],state:AdvancedFilterState,except?:string):readonly T[]{
     const available=columns.filter(c=>c.getValue&&c.filterable!==false);

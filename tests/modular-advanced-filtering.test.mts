@@ -64,3 +64,15 @@ test('100k rows: compiled predicates, bounded accessor calls, exact facets',()=>
     assert.ok(values.every(v=>v.count===5000));
     assert.equal(reads,150000);
 });
+test('quick search intersects with typed conditions and selected values, and survives roundtrip',()=>{
+    const price={...defaultAdvancedFilter('price'),quick:' 0 ',clauses:[{type:'number' as const,operator:'gte' as const,value:'10'}],selectedKeys:['number:10','number:-5']};
+    const state=replaceAdvancedFilter(emptyAdvancedFilters,price);
+    assert.deepEqual(filterAdvancedRows(rows,cols,state).map(r=>r.id),[1]);
+    assert.deepEqual(readAdvancedFilters(JSON.parse(JSON.stringify(state))),state);
+    assert.deepEqual(filterAdvancedRows(rows,cols,replaceAdvancedFilter(state,{...price,quick:'2'})),[]);
+    assert.deepEqual(filterAdvancedRows(rows,cols,replaceAdvancedFilter(state,{...price,quick:''})).map(r=>r.id),[1]);
+    assert.deepEqual(filterAdvancedRows(rows,cols,replaceAdvancedFilter(emptyAdvancedFilters,{...defaultAdvancedFilter('brand'),quick:'ALP'})).map(r=>r.id),[0,2]);
+    assert.deepEqual(getAdvancedFacets('price',rows,cols,state).map(v=>v.count),[1,1,1,1]);
+    assert.throws(()=>readAdvancedFilters({...state,filters:[{...price,quick:0}]}));
+    assert.deepEqual(replaceAdvancedFilter(emptyAdvancedFilters,{...defaultAdvancedFilter('price'),quick:''}),emptyAdvancedFilters);
+});

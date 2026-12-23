@@ -5,7 +5,7 @@ test('advanced filtering: typed OR conditions, facets, UTC dates, search, export
     const grid=page.locator('.pg').first(),other=page.locator('.pg').nth(1);
     await page.getByLabel('Расширенные фильтры').check();
     await page.getByLabel('Excel-модуль').check();
-    await expect(grid.getByRole('textbox',{name:'Фильтр: Цена'})).toHaveCount(0);
+    await expect(grid.getByRole('textbox',{name:'Фильтр: Цена',exact:true})).toHaveCount(0);
     const open=async(name:string)=>{
         await grid.getByRole('button',{name:'Расширенный фильтр: '+name}).click();
         const d=page.getByRole('dialog',{name:'Фильтр: '+name});
@@ -57,7 +57,7 @@ test('advanced filtering: typed OR conditions, facets, UTC dates, search, export
     await expect(grid.getByRole('status')).toContainText('Строк: '+result.length);
     // Deactivation restores the previous lightweight filtering path.
     await page.getByLabel('Расширенные фильтры').uncheck();
-    await expect(grid.getByRole('textbox',{name:'Фильтр: Цена'})).toBeVisible();
+    await expect(grid.getByRole('textbox',{name:'Фильтр: Цена',exact:true})).toBeVisible();
     await expect(grid.getByRole('status')).toContainText(/Строк: 1\s?000/);
 });
 test('advanced facets virtualize 100k distinct values, settings and context menu share state',async({page})=>{
@@ -95,4 +95,61 @@ test('advanced facets virtualize 100k distinct values, settings and context menu
     await d.getByRole('button',{name:'Готово'}).click();
     await expect(grid.getByRole('status')).toContainText('Строк: 971');
     expect(await grid.locator('.vt__row').count()).toBeLessThan(45);
+});
+
+test('advanced filter row restores compact quick search, anchored popup and independent constraints',async({page})=>{
+    await page.goto('/?mini');
+    const grid=page.locator('.pg').first();
+    await page.getByLabel('Расширенные фильтры').check();
+    const quick=grid.getByRole('textbox',{name:'Быстрый фильтр: Цена',exact:true});
+    const brand=grid.getByRole('textbox',{name:'Быстрый фильтр: Бренд',exact:true});
+    const button=grid.getByRole('button',{name:'Расширенный фильтр: Цена',exact:true});
+    await expect(quick).toBeEditable();
+    await expect(quick).not.toHaveAttribute('placeholder',/.+/);
+    const bounds=(await button.boundingBox())!;
+    expect(bounds.width).toBe(24);
+    expect(bounds.height).toBe(24);
+    const icon=(await button.locator('svg').boundingBox())!;
+    expect(Math.abs(icon.x+icon.width/2-bounds.x-bounds.width/2)).toBeLessThan(1);
+    expect(Math.abs(icon.y+icon.height/2-bounds.y-bounds.height/2)).toBeLessThan(1);
+    await quick.fill('0');
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await button.click();
+    const dialog=page.getByRole('dialog',{name:'Фильтр: Цена',exact:true});
+    await expect(dialog).toBeVisible();
+    expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(330);
+    await dialog.getByRole('button',{name:'+ Добавить условие'}).click();
+    await dialog.getByLabel('Оператор 1').selectOption('gte');
+    await dialog.getByLabel('Значение 1',{exact:true}).fill('20');
+    await dialog.getByRole('button',{name:'Применить'}).click();
+    await expect(quick).toHaveValue('0');
+    const prices=Array.from({length:1000},(_,i)=>i*17%103);
+    await expect(grid.getByRole('status')).toContainText('Строк: '+prices.filter(p=>p>=20&&String(p).includes('0')).length);
+    await button.click();
+    await dialog.getByRole('button',{name:'Значения',exact:true}).click();
+    await dialog.getByRole('button',{name:'Снять все'}).click();
+    await dialog.getByRole('searchbox',{name:'Поиск по значениям'}).fill('20');
+    await dialog.getByRole('button',{name:'Только найденные'}).click();
+    await dialog.getByRole('button',{name:'Применить'}).click();
+    await expect(quick).toHaveValue('0');
+    await quick.fill('1');
+    await expect(grid.getByRole('status')).toContainText('Строк: 0');
+    await quick.fill('');
+    await expect(grid.getByRole('status')).toContainText('Строк: '+prices.filter(p=>p===20).length);
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await button.click();
+    await expect(dialog).toBeVisible();
+    await brand.click();
+    await expect(dialog).toHaveCount(0);
+    await brand.fill('Alpha');
+    await button.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await page.reload();
+    await page.getByLabel('Расширенные фильтры').check();
+    await expect(brand).toHaveValue('Alpha');
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await expect(grid.getByRole('status')).toContainText('Строк: '+prices.filter((p,i)=>p===20&&i%2===0).length);
 });
