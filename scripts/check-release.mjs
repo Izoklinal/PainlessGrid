@@ -4,7 +4,11 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
 assert.equal(pkg.name, '@izoklinal/painlessgrid');
 assert.equal(pkg.repository.url, 'git+https://github.com/Izoklinal/PainlessGrid.git');
-assert.equal(pkg.publishConfig.registry, 'https://npm.pkg.github.com');
+assert.equal(
+    pkg.publishConfig.registry,
+    'https://registry.npmjs.org'
+);
+assert.equal(pkg.publishConfig.access, 'public');
 assert.notEqual(pkg.private, true);
 assert.equal(lock.name, pkg.name);
 assert.equal(lock.version, pkg.version);
