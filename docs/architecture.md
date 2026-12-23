@@ -1,0 +1,49 @@
+# Архитектура PainlessGrid
+
+Репозиторий независим от wbMonitor. Не переносим сюда расчёт комиссий, карточки WB/Ozon и запросы к БД. Публичный интерфейс описывается TypeScript-типами, бизнес-логика передаётся адаптерами.
+
+## Текущая структура, не планируемая реорганизация
+
+| Слой | Файлы |
+|---|---|
+| Headless core, типы и состояние | src/core.ts, src/model.ts, src/gridModel.ts |
+| Формулы и схемы | src/engine/formulas.ts, src/engine/formulaSchema.ts |
+| Группы, фильтры, агрегации и форматирование | src/engine/groups.ts, src/engine/columns.ts, src/engine/format.ts, src/gridModel.ts |
+| Сводная, редактирование, источник страниц | src/engine/pivot.ts, src/engine/edit.ts, src/engine/source.ts |
+| Низкоуровневая виртуализация | src/VirtualTable.tsx, src/model.ts, src/types.ts |
+| React-композиция и данные | src/DataGrid.tsx, src/useGridData.tsx, src/useGridEditing.tsx |
+| Настройки и поля | src/GridSettings.tsx, src/ColumnTools.tsx, src/FormulaEditor.tsx, src/FilterPopover.tsx, src/FacetPicker.tsx |
+| Взаимодействия заголовков | src/headerGestures.ts, src/ColumnDragPreview.tsx |
+| Графики/экспорт | src/SelectionChart.tsx, src/engine/chart.ts, src/xlsx.ts |
+| Пагинация и Worker | src/PagedDataGrid.tsx, src/workerSource.ts |
+| Внешний API | src/index.ts, src/gridTypes.ts, src/core.ts |
+| Тесты | tests/, e2e/, scripts/check-package.mjs |
+
+## Поток данных
+
+    данные + колонки + формулы + GridState
+                  |
+              compileFormulas
+                  |
+              buildGridView
+          (фильтры и сортировка строк)
+                  |
+             filterGroupedRoots
+            (HAVING по группам)
+                  |
+        итоговая отфильтрованная выборка
+          /           |             \
+    groupedLayout    итоги      Excel / сводная
+           |
+      VirtualTable
+    (окно видимых строк и колонок)
+
+В ручном режиме источник данных отвечает за сортировку и фильтры строк глобально. HAVING, группировки и итоги на клиенте применяются к загруженной странице. Не выдавать их за результаты всего серверного набора.
+
+Формулы компилируются из ограниченного языка; формулы итогов считаются по наблюдениям, а не по форматированным итогам. Для пользовательских итогов getSummaryRows/getGroupSummaryRows нужно возвращать raw getValue. При изменении фильтров общая выборка должна быть согласована с экспортом.
+
+Движок не должен зависеть от React; UI не должен дублировать алгоритмы ядра. При изменении интерфейсов сохранять предыдущие вызовы и задокументировать переход. Не переименовываем CSS-классы, формат пресетов или storageKey пользователя ради брендинга.
+
+## ADR
+
+Нетривиальные решения фиксируем отдельным файлом docs/adr/NNNN-title.md: контекст, решение, альтернативы, последствия. Решение о единственном источнике кода — [0001](adr/0001-single-source.md).

@@ -1,6 +1,6 @@
 # PainlessGrid · React и TypeScript
 
-Самостоятельный исходный проект. Текущее техническое название пакета — `virtual-table-react` (0.4.0-dev.1), пути импорта и CSS оставлены совместимыми с прежними релизами.
+Самостоятельный исходный проект. Пакет: `@izoklinal/painlessgrid` (0.4.0). Публичные компоненты DataGrid, PagedDataGrid и низкоуровневый VirtualTable сохранены. Для первого подключения к wbMonitor см. [инструкцию миграции](docs/wbmonitor-integration.md).
 
 Для запуска демо: `npm ci`, затем `npm run demo`. Переход «Постраничный режим» запускает локальный Web Worker с 100 000 синтетических записей. `npm run build:demo` создаёт автономное демо в `.demo/index.html`.
 
@@ -8,7 +8,7 @@
 
 ## Подключение
 
-Приложению нужны React и React DOM 18+ и сборщик с поддержкой CSS. Пакет в этой поставке локальный. Чтобы установить его в приложение, создайте локальный архив npm из исходников.
+Приложению нужны React и React DOM 18+ и сборщик с поддержкой CSS. Для установки опубликованной версии и настройки GitHub Packages см. [руководство](docs/releases.md). До публикации можно установить локальный архив npm из исходников.
 
 ```bash
 # В корне библиотеки с Node.js 24
@@ -16,12 +16,12 @@ npm ci
 npm run build
 npm pack
 # В каталоге вашего приложения
-npm install /path/to/virtual-table-react-0.4.0-dev.1.tgz
+npm install /path/to/izoklinal-painlessgrid-0.4.0.tgz
 ```
 
 ```tsx
-import { DataGrid, type GridColumn } from 'virtual-table-react';
-import 'virtual-table-react/style.css';
+import { DataGrid, type GridColumn } from '@izoklinal/painlessgrid';
+import '@izoklinal/painlessgrid/style.css';
 
 type Product = { id: string; brand: string; profit: number; turnover: number };
 
@@ -63,8 +63,8 @@ export function Sales({ rows }: { rows: readonly Product[] }) {
 | `VirtualTable` | Виртуализация строк и колонок, закрепление, дерево и собственная разметка ячеек |
 | `DataGrid` | Локальные данные, меню, фильтры, аналитика, правки и экспорт |
 | `PagedDataGrid` | Постраничное получение данных через `PageSource` |
-| `virtual-table-react/core` | Функции модели для Node.js и Worker. Импорт работает без загрузки React и DOM |
-| `virtual-table-react/style.css` | Стили компонентов в собранном пакете |
+| `@izoklinal/painlessgrid/core` | Функции модели для Node.js и Worker. Импорт работает без загрузки React и DOM |
+| `@izoklinal/painlessgrid/style.css` | Стили компонентов в собранном пакете |
 
 ### Схема
 
@@ -125,7 +125,7 @@ export function Sales({ rows }: { rows: readonly Product[] }) {
 ## Постраничные данные
 
 ```tsx
-import { PagedDataGrid, type PageSource } from 'virtual-table-react';
+import { PagedDataGrid, type PageSource } from '@izoklinal/painlessgrid';
 
 const source: PageSource<Product> = async (query, signal) => {
     const response = await fetch('/api/products/query', {

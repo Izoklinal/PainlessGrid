@@ -8,7 +8,7 @@ export type {
     RowId,
     PinSide,
 } from './types.js';
-export { DataGrid } from './DataGrid.js';
+export { DataGrid, DataGrid as PainlessGrid } from './DataGrid.js';
 export type { DataGridProps, DataGridHandle, GridColumn, GridContext, GridMenuItem, GridExport, GridSettingsTab, GridSummaryRow, GridSummaryContext } from './gridTypes.js';
 export type { GridState, GridValue, ColumnFilter, FilterClause, FilterOperator, SortRule, ColumnOverride, Selection, TotalScope, GridPreset } from './gridModel.js';
 export { defaultGridState, readGridState, buildGridView, applyColumns, columnTotals, totalRows, parsePreset, presetFile } from './gridModel.js';

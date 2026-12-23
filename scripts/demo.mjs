@@ -7,7 +7,7 @@ const worker=await build({entryPoints:['demo/worker.ts'],bundle:true,format:'iif
 await build({entryPoints:['demo/main.tsx'],bundle:true,format:'iife',minify:true,legalComments:'inline',
     outfile:out+'app.js',define:{DEMO_WORKER:JSON.stringify(worker.outputFiles[0].text),'process.env.NODE_ENV':'"production"'}});
 const js = await readFile(out+'app.js','utf8'), css = await readFile(out+'app.css','utf8');
-const html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VirtualTable · Каталог</title><style>'+css+'</style></head><body><main id="root"></main><script>'+js.replaceAll('</script','<\\/script')+'</script></body></html>';
+const html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PainlessGrid · Каталог</title><style>'+css+'</style></head><body><main id="root"></main><script>'+js.replaceAll('</script','<\\/script')+'</script></body></html>';
 const notice = await readFile('THIRD_PARTY_NOTICES.md', 'utf8');
 await writeFile(out+'index.html', html + '\n<!--\n' + notice + '\n-->');
 if (!process.argv.includes('--build')) {

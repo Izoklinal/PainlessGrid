@@ -64,7 +64,7 @@ function Demo() {
         return next;
     }),[]);
     return <>
-        <header><div className="demo-logo"><span></span><strong>VirtualTable</strong></div><span className="demo-mark">Демонстрационные данные</span></header>
+        <header><div className="demo-logo"><span></span><strong>PainlessGrid</strong></div><span className="demo-mark">Демонстрационные данные</span></header>
         <section>
             <div className="demo-head">
                 <div><h1>Продажи товаров</h1><p>{source?'Web Worker обрабатывает 100 000 записей. Таблица получает по 100 строк.':'ПКМ открывает меню. Двойной клик по сумме включает редактирование. Enter сохраняет изменение.'}</p></div>

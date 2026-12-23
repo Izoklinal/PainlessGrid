@@ -1,0 +1,34 @@
+# Публичный API
+
+## Entrypoints
+
+- @izoklinal/painlessgrid — React-компоненты и общие функции.
+- @izoklinal/painlessgrid/core — headless TypeScript core для Node/Worker, без React.
+- @izoklinal/painlessgrid/style.css — стили, импортируются приложением один раз.
+
+DataGrid — основной компонент. PainlessGrid — его идентичный именованный alias. PagedDataGrid — адаптация постраничного источника. VirtualTable — низкоуровневая виртуализация; имя сохранено, поскольку обозначает самостоятельный компонент, а не пакет.
+
+    import { PainlessGrid, type GridColumn } from '@izoklinal/painlessgrid';
+    import '@izoklinal/painlessgrid/style.css';
+
+    type Row = { id: string; profit: number };
+    const columns: GridColumn<Row>[] = [
+      { id: 'id', header: 'ID', width: 120, getValue: r => r.id, aggregate: false,
+        renderCell: ({ row }) => row.id },
+      { id: 'profit', header: 'Прибыль', width: 140, getValue: r => r.profit,
+        renderCell: ({ row }) => row.profit }
+    ];
+    export const Example = ({ rows }: { rows: Row[] }) =>
+      <PainlessGrid rows={rows} columns={columns} getRowId={r => r.id} storageKey="example.grid.v1" />;
+
+### Контракты
+
+- GridColumn, DataGridProps, DataGridHandle, GridState, GridSummaryRow, GridSummaryContext: см. src/gridTypes.ts, src/gridModel.ts.
+- Формулы: FormulaDefinition, FormulaSchema, compileFormulas, readFormulaSchema, useFormulaSchema; totalExpression для итогов.
+- Данные/Worker: PageSource, PageRequest, PageResult, localPageReader, workerSource.
+- Чистые операции: buildGridView, columnTotals, filterGroupedRoots, groupedLayout, buildPivot и функции состояния.
+- Разметка/virtualization: VirtualTableProps, VirtualTableHandle, VirtualColumn.
+
+Типы из dist являются исходной спецификацией. Подробные примеры функций и настроек — в README.
+
+В этой серии 0.x могут быть явно описанные несовместимые изменения. Не импортировать private-файлы dist, не полагаться на внутреннюю DOM-разметку для прикладной логики. Существующие CSS-классы и формат пресетов пока сохраняются.

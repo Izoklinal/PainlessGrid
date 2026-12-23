@@ -9,4 +9,12 @@ test-results/
 *.tgz
 demo.html
 
-*.bundle
+# Local credentials/configuration; project .npmrc contains registry only.
+.env
+.env.*
+!.env.example
+.npmrc.local
+*.pem
+release-artifacts/
+
+.release/
