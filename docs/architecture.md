@@ -59,3 +59,5 @@
 Логическая фаза layoutColumns и временный drag preview описаны в [ADR 0004](adr/0004-modular-column-layout.md).
 
 Дескрипторные меню и вкладки без зависимостей между UI-хостами и функциями: [ADR 0005](adr/0005-modular-surfaces.md), [API](modular-surfaces.md).
+
+Типизированная расширенная фильтрация плоских клиентских данных — [ADR 0006](adr/0006-modular-advanced-filtering.md), [API](modular-advanced-filtering.md).

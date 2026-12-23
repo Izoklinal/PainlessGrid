@@ -130,6 +130,14 @@
     "./settings.css": {
       "types": "./dist/modules/settings.css.d.ts",
       "default": "./dist/modules/settings.css"
+    },
+    "./advanced-filtering": {
+      "types": "./dist/modules/advanced-filtering.d.ts",
+      "import": "./dist/modules/advanced-filtering.js"
+    },
+    "./advanced-filtering.css": {
+      "types": "./dist/modules/advanced-filtering.css.d.ts",
+      "default": "./dist/modules/advanced-filtering.css"
     }
   },
   "sideEffects": [

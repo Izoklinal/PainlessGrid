@@ -8,6 +8,7 @@ const paths = {
     base: 'base',
     sorting: 'modules/sorting',
     filtering: 'modules/filtering',
+    'advanced-filtering': 'modules/advanced-filtering',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -78,3 +79,10 @@ if (!surfacesChangelog.includes(surfacesItem)) await writeFile(changelogPath, su
 const surfacesReadme = await readFile(readmePath, 'utf8');
 if (!surfacesReadme.includes('### Модульные меню и настройки')) await writeFile(readmePath, surfacesReadme.trimEnd() + '\n\n### Модульные меню и настройки\n\n' +
     'Подключайте /context-menu, /settings и соответствующие .css отдельно. Модули предоставляют свои команды и вкладки. См. [руководство](docs/modular-surfaces.md).\n');
+
+const advancedItem='- Модульный Grid: AdvancedFilteringModule — типизированные условия, И/ИЛИ, фасеты, поиск, сохранение и управляемое состояние.';
+const advancedChangelog=await readFile(changelogPath,'utf8');
+if(!advancedChangelog.includes(advancedItem))await writeFile(changelogPath,advancedChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+advancedItem+'\n'));
+const advancedReadme=await readFile(readmePath,'utf8');
+if(!advancedReadme.includes('### Расширенная фильтрация'))await writeFile(readmePath,advancedReadme.trimEnd()+'\n\n### Расширенная фильтрация\n\n'+
+    'Подключайте /advanced-filtering и /advanced-filtering.css. Расширенный модуль заменяет быстрые фильтры Mini при совместной установке. См. [руководство](docs/modular-advanced-filtering.md).\n');

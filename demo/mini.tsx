@@ -9,15 +9,18 @@ import { KeyboardModule } from '../src/modules/keyboard.js';
 import { ColumnLayoutModule, createColumnLayoutModule } from '../src/modules/column-layout.js';
 import { ContextMenuModule } from '../src/modules/context-menu.js';
 import { SettingsModule, createSettingsModule } from '../src/modules/settings.js';
+import { AdvancedFilteringModule, createAdvancedFilteringModule } from '../src/modules/advanced-filtering.js';
 import { ClipboardModule } from '../src/modules/clipboard.js';
 import type { RowId } from '../src/base.js';
 
-type Row = { id: number; brand: string; price: number };
+type Row = { id: number; brand: string; price: number; date: Date };
 const columns: GridColumn<Row>[] = [
     { id: 'id', header: 'ID', category: 'Карточка', width: 100, getValue: row => row.id },
     { id: 'brand', header: 'Бренд', category: 'Карточка', width: 150, getValue: row => row.brand },
     { id: 'price', header: 'Цена', category: 'Метрики', width: 140, getValue: row => row.price, align: 'right' },
 ];
+const dateColumn: GridColumn<Row> = {id:"date",header:"Дата",width:160,getValue:row=>row.date,renderCell:({row})=>row.date.toISOString().slice(0,10)};
+const persistedFilters = createAdvancedFilteringModule({storageKey:"painlessgrid.demo.filters.v1"});
 const getId = (row: Row) => row.id;
 const CustomModule: GridModule<Row> = {
     id: 'custom',
@@ -44,22 +47,23 @@ export function MiniDemo() {
     const [layout, setLayout] = useState(false);
     const [menus,setMenus] = useState(false);
     const [settings,setSettings] = useState(false);
+    const [advanced,setAdvanced]=useState(false);
     const [wide, setWide] = useState(false);
     const [controlled, setControlled] = useState<ReadonlySet<RowId>>(() => new Set());
     const controlledModule = useMemo(() => createRowSelectionModule({ selectedIds: controlled, onSelectedIdsChange: setControlled }), [controlled]);
-    const shownColumns = useMemo(() => wide ? [...columns, ...Array.from({ length: 60 }, (_, i): GridColumn<Row> => ({
+    const shownColumns = useMemo(() => [...columns,...(advanced?[dateColumn]:[]),...(wide?Array.from({ length: 60 }, (_, i): GridColumn<Row> => ({
         id: 'extra' + i, header: 'Доп. ' + i, category: 'Дополнительно', width: 110, getValue: row => row.id + i,
-    }))] : columns, [wide]);
+    })):[])], [wide,advanced]);
     const activeModules = useMemo(() => [
         ...(mini ? (excel ? withExcel : standard) : (excel ? [ExcelModule] : [])),
         ...(layout ? [persistedLayout] : []), ...(rowSelection ? [RowSelectionModule] : []), ...(rangeSelection ? [RangeSelectionModule] : []),
-        ...(keyboard ? [KeyboardModule] : []), ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[persistedSettings]:[]),
-    ], [mini, excel, rowSelection, rangeSelection, keyboard, clipboard, layout, menus, settings]);
+        ...(keyboard ? [KeyboardModule] : []), ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[persistedSettings]:[]), ...(advanced?[persistedFilters]:[]),
+    ], [mini, excel, rowSelection, rangeSelection, keyboard, clipboard, layout, menus, settings, advanced]);
     const otherModules = useMemo(() => [...MiniModules, ...(layout ? [ColumnLayoutModule] : []), ...(rowSelection ? [controlledModule] : []),
         ...(rangeSelection ? [RangeSelectionModule] : []), ...(keyboard ? [KeyboardModule] : []),
-        ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[SettingsModule]:[])], [rowSelection, controlledModule, rangeSelection, keyboard, clipboard, layout, menus, settings]);
+        ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[SettingsModule]:[]), ...(advanced?[AdvancedFilteringModule]:[])], [rowSelection, controlledModule, rangeSelection, keyboard, clipboard, layout, menus, settings, advanced]);
     const rows = useMemo(() => Array.from({ length: count }, (_, id): Row => ({
-        id, brand: id % 2 ? 'Beta' : 'Alpha', price: (id * 17) % 103,
+        id, brand: id % 2 ? 'Beta' : 'Alpha', price: (id * 17) % 103, date:new Date(Date.UTC(2026,0,1+id%31)),
     })), [count]);
     return <section>
         <div className="demo-head"><div><h1>Модульный PainlessGrid</h1><p>Один Grid, независимые модули.</p></div>
@@ -73,6 +77,7 @@ export function MiniDemo() {
             <label><input type="checkbox" checked={layout} onChange={e => setLayout(e.target.checked)} /> Управление колонками</label>
             <label><input type="checkbox" checked={menus} onChange={e=>setMenus(e.target.checked)}/> Контекстное меню</label>
             <label><input type="checkbox" checked={settings} onChange={e=>setSettings(e.target.checked)}/> Настройки</label>
+            <label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Расширенные фильтры</label>
             <label><input type="checkbox" checked={wide} onChange={e => setWide(e.target.checked)} /> 63 столбца</label>
             <label>Строки <select aria-label="Строки Mini" value={count} onChange={e => setCount(Number(e.target.value))}>
                 <option value={0}>0</option><option value={10}>10</option><option value={1000}>1000</option><option value={100000}>100000</option>

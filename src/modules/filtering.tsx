@@ -26,8 +26,9 @@ function FilterSettings<T,P>({ctx}:{ctx:InteractionContext<T,P>}) {
 export const FilteringModule = Object.freeze({
     id: 'filtering',
     showFilters: true,
-    settingsTabs<T,P>(ctx:InteractionContext<T,P>) {return [{id:'filters',label:'Фильтры',render:()=> <FilterSettings ctx={ctx}/>}];},
+    settingsTabs<T,P>(ctx:InteractionContext<T,P>) {if(ctx.hasModule('advanced-filtering'))return [];return [{id:'filters',label:'Фильтры',render:()=> <FilterSettings ctx={ctx}/>}];},
     contextMenuItems<T,P>(ctx:InteractionContext<T,P>,target:GridMenuTarget) {
+        if(ctx.hasModule('advanced-filtering'))return [];
         const col=target.kind==='table'?undefined:ctx.columns.find(c=>c.id===target.columnId&&c.getValue&&c.filterable!==false);
         const values=ctx.getState(EMPTY);
         const row=target.kind==='cell'?ctx.rows[ctx.rowIndex.get(target.rowId)??-1]:undefined;
@@ -40,6 +41,7 @@ export const FilteringModule = Object.freeze({
         ];
     },
     filterRows<T, P>(ctx: ModuleContext<T, P>): readonly T[] {
+        if(ctx.hasModule('advanced-filtering'))return ctx.rows;
         const values = ctx.getState(EMPTY);
         const tests = ctx.columns.flatMap(column => {
             const value = values.get(column.id);
@@ -50,6 +52,7 @@ export const FilteringModule = Object.freeze({
         return tests.length ? ctx.rows.filter(row => tests.every(({ getValue, test }) => test(getValue(row)))) : ctx.rows;
     },
     decorateColumns<T, P>(ctx: ModuleContext<T, P>): readonly ResolvedGridColumn<T, P>[] {
+        if(ctx.hasModule('advanced-filtering'))return ctx.columns;
         const values = ctx.getState(EMPTY);
         return ctx.columns.map(column => {
             if (!column.getValue || column.filterable === false) return column;

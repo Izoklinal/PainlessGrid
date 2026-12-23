@@ -42,3 +42,7 @@ DataGrid — основной компонент. PainlessGrid — его иде
 `/column-layout`, `/column-layout.css` — [макет колонок, управляемое состояние, сохранение](modular-column-layout.md).
 
 `/context-menu`, `/settings` и одноимённые CSS entrypoints, GridMenuTarget, ModularMenuItem, GridSettingsTab, GridTableOptions: [модульные меню и настройки](modular-surfaces.md).
+
+`/advanced-filtering`, `/advanced-filtering.css` — AdvancedFilteringModule,
+createAdvancedFilteringModule, AdvancedFilterState, readAdvancedFilters,
+filterAdvancedRows, getAdvancedFacets. [Руководство](modular-advanced-filtering.md).
