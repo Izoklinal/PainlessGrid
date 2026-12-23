@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ROW_FUNCTIONS, TOTAL_FUNCTIONS } from './engine/formulas.js';
 
 const tokenPattern=/(\[[^\]]*\]|"(?:[^"]|"")*"|'(?:[^']|'')*'|\b[A-Za-z_][A-Za-z_0-9]*(?=\s*\()|\b(?:TRUE|FALSE|NULL)\b|\d+(?:[.,]\d+)?|[+*/<>=!;-])/gi;
@@ -18,6 +18,16 @@ type Props={label:string;value:string;onChange:(value:string)=>void;columns:read
 export function FormulaEditor({label,value,onChange,columns,total,placeholder}:Props){
     const id=useId();
     const ref=useRef<HTMLTextAreaElement>(null), pre=useRef<HTMLPreElement>(null);
+    const pendingCaret=useRef<number|null>(null);
+    // Restore the caret immediately after React commits the controlled value.
+    // A deferred frame can steal focus from the next field or overwrite its selection.
+    useLayoutEffect(()=>{
+        const pos=pendingCaret.current;
+        if(pos===null)return;
+        pendingCaret.current=null;
+        ref.current?.focus();
+        ref.current?.setSelectionRange(pos,pos);
+    });
     const [caret,setCaret]=useState(0),[open,setOpen]=useState(false),[selected,setSelected]=useState(0);
     const prefix=value.slice(0,caret);
     const partial=/(\[[^\]]*|[A-Za-z_][A-Za-z_0-9]*)$/.exec(prefix)?.[0]??'';
@@ -33,10 +43,10 @@ export function FormulaEditor({label,value,onChange,columns,total,placeholder}:P
         const start=caret-partial.length;
         const tail=value.slice(caret);
         const replacement=item.insert;
-        onChange(value.slice(0,start)+replacement+(columnMode&&tail.startsWith(']')?tail.slice(1):tail));
         const pos=start+replacement.length-Number(item.fn);
+        pendingCaret.current=pos;
+        onChange(value.slice(0,start)+replacement+(columnMode&&tail.startsWith(']')?tail.slice(1):tail));
         setCaret(pos);setOpen(false);
-        requestAnimationFrame(()=>{ref.current?.focus();ref.current?.setSelectionRange(pos,pos);});
     };
     return <div className="dg__field dg__formula-editor">
         <label htmlFor={id}>{label}</label>

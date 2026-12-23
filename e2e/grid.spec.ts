@@ -369,6 +369,32 @@ test('dynamic formula schema loads, survives refresh failure and stays separate 
     await expect(cell(page,'calc:1')).toHaveText('Убыток!');
 });
 
+test('formula autocomplete does not restore focus after the user moves to another editor',async({page})=>{
+    await settings(page,'Формулы');
+    const rowEditor=page.getByLabel('Выражение',{exact:true});
+    const totalEditor=page.getByLabel('Формула итогов (необязательно)');
+    await rowEditor.fill('[prof');
+    const suggestion=page.getByRole('group',{name:'Подсказки формулы'}).getByRole('button',{name:/\[profit\]/});
+    // Defer animation callbacks from the suggestion click, simulating a late frame.
+    await suggestion.evaluate(el=>{
+        const callbacks:FrameRequestCallback[]=[];
+        const raf=window.requestAnimationFrame;
+        window.requestAnimationFrame=cb=>{callbacks.push(cb);return callbacks.length;};
+        try{(el as HTMLButtonElement).click();}
+        finally{window.requestAnimationFrame=raf;}
+        (window as Window & {flushFormulaFrames?:()=>void}).flushFormulaFrames=()=>{
+            for(const callback of callbacks)callback(performance.now());
+        };
+    });
+    await expect(rowEditor).toHaveValue('[profit]');
+    await totalEditor.focus();
+    await page.evaluate(()=> (window as Window & {flushFormulaFrames?:()=>void}).flushFormulaFrames?.());
+    await expect(totalEditor).toBeFocused();
+    await totalEditor.pressSequentially('SUM([profit])');
+    await expect(totalEditor).toHaveValue('SUM([profit])');
+    await expect(rowEditor).toHaveValue('[profit]');
+    await expect(button(page,'Предпросмотр на данных')).toBeEnabled();
+});
 test('aggregate formula editor, real preview, group HAVING and persisted weighted summaries',async({page})=>{
     const {makeRows}=await import('../demo/products.js');
     const data=makeRows(100);
@@ -389,8 +415,14 @@ test('aggregate formula editor, real preview, group HAVING and persisted weighte
     await rowEditor.fill('[profit]/[turnover]*100');
     const totalEditor=page.getByLabel('Формула итогов (необязательно)');
     await totalEditor.fill('[profit]');
+    await expect(totalEditor).toHaveValue('[profit]');
+    await expect(page.getByRole('status').filter({hasText:'Ссылка [profit] должна быть внутри агрегатной функции.'})).toBeVisible();
     await expect(button(page,'Добавить колонку')).toBeDisabled();
     await totalEditor.fill('SUM([profit])/SUM([turnover])*100');
+    await expect(rowEditor).toHaveValue('[profit]/[turnover]*100');
+    await expect(totalEditor).toHaveValue('SUM([profit])/SUM([turnover])*100');
+    await expect(page.getByText('Выражение корректно.',{exact:true})).toBeVisible();
+    await expect(button(page,'Предпросмотр на данных')).toBeEnabled();
     await button(page,'Предпросмотр на данных').click();
     await expect(page.getByText('Итог: '+total(data),{exact:true})).toBeVisible();
     await button(page,'Добавить колонку').click();
