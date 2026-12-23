@@ -11,3 +11,7 @@ export * from './engine/edit.js';
 export * from './engine/source.js';
 
 export * from './engine/formulaSchema.js';
+export { resolveIdentitySelection, toggleRowIds, rowIdRange, nextCell } from './engine/selection.js';
+export type { CellIdentity, IdentitySelection } from './engine/selection.js';
+
+export * from './engine/columnLayout.js';

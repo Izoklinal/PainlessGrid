@@ -304,3 +304,11 @@ import '@izoklinal/painlessgrid/presets/mini.css';
 ```
 
 Mini включает сортировку, быстрые фильтры, изменение ширины и статус. Отдельные entrypoints: /sorting, /filtering, /resizing, /status, /excel; для модулей с UI импортируйте соответствующий .css. См. [контракты и ограничения](docs/modular-grid.md).
+
+### Модули выделения
+
+Подключайте /row-selection, /range-selection, /keyboard, /clipboard и соответствующие .css отдельно. Mini остаётся неизменным. См. [руководство](docs/modular-selection.md).
+
+### Управление колонками
+
+Подключайте /column-layout и /column-layout.css отдельно. Фабрика createColumnLayoutModule({ storageKey }) сохраняет настройки конкретного грида. См. [руководство](docs/modular-column-layout.md).

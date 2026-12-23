@@ -74,6 +74,46 @@
     "./presets/mini.css": {
       "types": "./dist/presets/mini.css.d.ts",
       "default": "./dist/presets/mini.css"
+    },
+    "./row-selection": {
+      "types": "./dist/modules/row-selection.d.ts",
+      "import": "./dist/modules/row-selection.js"
+    },
+    "./row-selection.css": {
+      "types": "./dist/modules/row-selection.css.d.ts",
+      "default": "./dist/modules/row-selection.css"
+    },
+    "./range-selection": {
+      "types": "./dist/modules/range-selection.d.ts",
+      "import": "./dist/modules/range-selection.js"
+    },
+    "./range-selection.css": {
+      "types": "./dist/modules/range-selection.css.d.ts",
+      "default": "./dist/modules/range-selection.css"
+    },
+    "./keyboard": {
+      "types": "./dist/modules/keyboard.d.ts",
+      "import": "./dist/modules/keyboard.js"
+    },
+    "./keyboard.css": {
+      "types": "./dist/modules/keyboard.css.d.ts",
+      "default": "./dist/modules/keyboard.css"
+    },
+    "./clipboard": {
+      "types": "./dist/modules/clipboard.d.ts",
+      "import": "./dist/modules/clipboard.js"
+    },
+    "./clipboard.css": {
+      "types": "./dist/modules/clipboard.css.d.ts",
+      "default": "./dist/modules/clipboard.css"
+    },
+    "./column-layout": {
+      "types": "./dist/modules/column-layout.d.ts",
+      "import": "./dist/modules/column-layout.js"
+    },
+    "./column-layout.css": {
+      "types": "./dist/modules/column-layout.css.d.ts",
+      "default": "./dist/modules/column-layout.css"
     }
   },
   "sideEffects": [

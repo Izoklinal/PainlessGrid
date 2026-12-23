@@ -46,7 +46,7 @@ function ResizeHandle({ label, width, commit }: { label: string; width: number; 
 export const ResizingModule = Object.freeze({
     id: 'resizing',
     decorateColumns<T, P>(ctx: ModuleContext<T, P>): readonly ResolvedGridColumn<T, P>[] {
-        const widths = ctx.getState(EMPTY);
+        const widths = ctx.resizeColumn ? EMPTY : ctx.getState(EMPTY);
         return ctx.columns.map(column => {
             if (column.resizable === false) return column;
             const width = widths.get(column.id) ?? column.width;
@@ -54,7 +54,7 @@ export const ResizingModule = Object.freeze({
                 ...column, width,
                 ...(widths.has(column.id) ? { grow: 0 } : {}),
                 headerAdornment: <>{column.headerAdornment}<ResizeHandle label={column.label ?? column.id} width={width}
-                    commit={next => ctx.updateState(EMPTY, previous => new Map(previous).set(column.id, next))} /></>,
+                    commit={next => ctx.resizeColumn ? ctx.resizeColumn(column.id, next) : ctx.updateState(EMPTY, previous => new Map(previous).set(column.id, next))} /></>,
             };
         });
     },

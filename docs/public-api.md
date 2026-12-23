@@ -36,3 +36,7 @@ DataGrid — основной компонент. PainlessGrid — его иде
 ## Модульный API (экспериментальный)
 
 Новая точка входа `@izoklinal/painlessgrid/base` экспортирует Grid; `/presets/mini` — готовый набор независимых модулей. Описание типов, CSS entrypoints, сторонних модулей и ограничений: [Модульный Grid](modular-grid.md). Старые entrypoints сохранены.
+
+Дополнительные entrypoints `/row-selection`, `/range-selection`, `/keyboard`, `/clipboard` и соответствующий CSS: [модули взаимодействия](modular-selection.md).
+
+`/column-layout`, `/column-layout.css` — [макет колонок, управляемое состояние, сохранение](modular-column-layout.md).

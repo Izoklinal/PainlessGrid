@@ -1,18 +1,28 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import type { MutableRefObject } from 'react';
 import { VirtualTable } from '../VirtualTable.js';
 import { valueText } from '../engine/values.js';
 import { resolveModules } from './registry.js';
-import type { GridModule, GridProps, ModuleContext, ResolvedGridColumn } from './types.js';
+import type { GridModule, GridProps, InteractionContext, ModuleContext, ResolvedGridColumn } from './types.js';
+import type { VirtualTableHandle, RowId, RowContext, VirtualTableProps } from '../types.js';
 import './Grid.css';
 
 const EMPTY_MODULES: readonly never[] = [];
 
 /** Lightweight flat grid. All feature code is supplied by the caller. */
 export function Grid<T, P = undefined>({
-    rows, columns, modules = EMPTY_MODULES, gridClassName, getRowId, ...tableProps
+    rows, columns, modules = EMPTY_MODULES, gridClassName, getRowId, apiRef, containerProps, getRowProps, ...tableProps
 }: GridProps<T, P>) {
     const resolved = useMemo(() => resolveModules(modules), [modules]);
     const [states, setStates] = useState<ReadonlyMap<string, unknown>>(() => new Map());
+    const [interaction, setInteraction] = useState<ReadonlyMap<string, unknown>>(() => new Map());
+    const [preview, setColumnPreview] = useState<VirtualTableProps<T, P>['columnPreview']>();
+    const table = useRef<VirtualTableHandle | null>(null);
+    const bindTable = useCallback((handle: VirtualTableHandle | null) => {
+        table.current = handle;
+        if (typeof apiRef === 'function') return apiRef(handle);
+        if (apiRef) (apiRef as MutableRefObject<VirtualTableHandle | null>).current = handle;
+    }, [apiRef]);
     const baseColumns = useMemo(() => columns.map((column): ResolvedGridColumn<T, P> => ({
         ...column,
         label: column.label ?? (typeof column.header === 'string' ? column.header : column.id),
@@ -22,9 +32,11 @@ export function Grid<T, P = undefined>({
     const view = useMemo(() => {
         let viewRows = rows;
         let viewColumns: readonly ResolvedGridColumn<T, P>[] = baseColumns;
+        const resizeOwner = resolved.find(m => m.resizeColumn);
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
-                rows: viewRows, sourceRows: rows, columns: viewColumns, getRowId,
+                rows: viewRows, sourceRows: rows, sourceColumns: baseColumns, columns: viewColumns, getRowId,
+                ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
                 getState: <S,>(fallback: S): S => states.has(module.id) ? states.get(module.id) as S : fallback,
                 updateState: <S,>(fallback: S, update: (previous: S) => S) => {
                     setStates(previous => {
@@ -36,24 +48,74 @@ export function Grid<T, P = undefined>({
                 },
             };
         }
-        // Phases are explicit: all filtering precedes all sorting, regardless of registration order.
         for (const module of resolved) if (module.filterRows) viewRows = module.filterRows(context(module));
         for (const module of resolved) if (module.sortRows) viewRows = module.sortRows(context(module));
+        for (const module of resolved) if (module.layoutColumns) viewColumns = module.layoutColumns(context(module));
         for (const module of resolved) if (module.decorateColumns) viewColumns = module.decorateColumns(context(module));
         return { rows: viewRows, columns: viewColumns, context };
     }, [rows, baseColumns, resolved, states, getRowId]);
 
-    const toolbar = resolved.filter(module => module.renderToolbar);
-    const status = resolved.filter(module => module.renderStatus);
+    const interactive = resolved.some(m => m.decorateInteractionColumns || m.rowProps || m.onKeyDown || m.onCopy || m.renderInteraction || m.renderInteractionStatus);
+    const rowIndex = useMemo(() => {
+        const index = new Map<RowId, number>();
+        if (interactive) view.rows.forEach((row, i) => index.set(getRowId(row), i));
+        return index;
+    }, [interactive, view.rows, getRowId]);
+    const interactionContext = (module: GridModule<T, P>): InteractionContext<T, P> => ({
+        ...view.context(module), rowIndex,
+        hasModule: id => resolved.some(m => m.id === id),
+        getTable: () => table.current, setColumnPreview,
+        getInteractionState: <S,>(key: string, fallback: S): S => interaction.has(key) ? interaction.get(key) as S : fallback,
+        updateInteractionState: <S,>(key: string, fallback: S, update: (previous: S) => S) => {
+            setInteraction(previous => {
+                const current = previous.has(key) ? previous.get(key) as S : fallback;
+                const next = update(current);
+                return Object.is(current, next) ? previous : new Map(previous).set(key, next);
+            });
+        },
+    });
+    let display = view.columns;
+    for (const module of resolved) if (module.decorateInteractionColumns) display = module.decorateInteractionColumns(display, interactionContext(module));
+    const rowModules = resolved.filter(m => m.rowProps);
+    const rowProps = rowModules.length ? (row: RowContext<T, P>) => {
+        let props = getRowProps?.(row) ?? {};
+        for (const module of rowModules) {
+            const next = module.rowProps!(row, interactionContext(module));
+            props = { ...props, ...next, className: [props.className, next.className].filter(Boolean).join(' '),
+                style: { ...props.style, ...next.style } };
+        }
+        return props;
+    } : getRowProps;
+    const toolbar = useMemo(() => resolved.filter(module => module.renderToolbar).map(module =>
+        <Fragment key={module.id}>{module.renderToolbar!(view.context(module))}</Fragment>), [resolved, view]);
+    const staticStatus = useMemo(() => new Map(resolved.filter(module => module.renderStatus).map(module =>
+        [module.id, module.renderStatus!(view.context(module))])), [resolved, view]);
+    const status = resolved.filter(module => module.renderStatus || module.renderInteractionStatus);
+    const focusable = resolved.some(m => m.focusable);
     return <div className={['pg', gridClassName].filter(Boolean).join(' ')}>
         {toolbar.length > 0 && <div className="pg__toolbar">
-            {toolbar.map(module => <Fragment key={module.id}>{module.renderToolbar!(view.context(module))}</Fragment>)}
+            {toolbar}
         </div>}
-        <VirtualTable {...tableProps} rows={view.rows} columns={view.columns} getRowId={getRowId}
+        <VirtualTable {...tableProps} rows={view.rows} columns={display} getRowId={getRowId}
+            {...(rowProps ? { getRowProps: rowProps } : {})} apiRef={bindTable}
+            columnPreview={preview}
+            containerProps={!interactive ? containerProps ?? {} : {
+                ...containerProps,
+                ...(focusable ? { tabIndex: containerProps?.tabIndex ?? 0 } : {}),
+                onKeyDown: event => {
+                    containerProps?.onKeyDown?.(event);
+                    for (const m of resolved) if (!event.defaultPrevented) m.onKeyDown?.(event, interactionContext(m));
+                },
+                onCopy: event => {
+                    containerProps?.onCopy?.(event);
+                    for (const m of resolved) if (!event.defaultPrevented) m.onCopy?.(event, interactionContext(m));
+                },
+            }}
             rowHeight={tableProps.rowHeight ?? 32}
             showFilters={resolved.some(module => module.showFilters)} />
+        {resolved.map(module => module.renderInteraction && <Fragment key={module.id}>{module.renderInteraction(interactionContext(module))}</Fragment>)}
         {status.length > 0 && <div className="pg__status" role="status">
-            {status.map(module => <Fragment key={module.id}>{module.renderStatus!(view.context(module))}</Fragment>)}
+            {status.map(module => <Fragment key={module.id}>{staticStatus.get(module.id)}{module.renderInteractionStatus?.(interactionContext(module))}</Fragment>)}
         </div>}
     </div>;
 }

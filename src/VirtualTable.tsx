@@ -408,6 +408,7 @@ export function VirtualTable<T, P = undefined>({
     useImperativeHandle(apiRef, () => ({
         getElement: () => wrapperRef.current,
         getViewport: () => viewport,
+        getColumnLayout: () => ({ model: columnModel, minScrollableWidth }),
         scrollTo: options => wrapperRef.current?.scrollTo(options),
         scrollToRow: (id, align = 'nearest') => {
             const top = pinned.top.find(p => p.id === id), bottom = pinned.bottom.find(p => p.id === id);

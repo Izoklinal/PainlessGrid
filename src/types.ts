@@ -55,6 +55,8 @@ export type ScrollAlignment = 'start' | 'center' | 'end' | 'nearest';
 export interface VirtualTableHandle {
     getElement: () => HTMLDivElement | null;
     getViewport: () => TableViewport;
+    /** Actual effective layout, including synthetic columns and responsive unpinning. */
+    getColumnLayout?: () => { model: ReturnType<typeof import('./model.js').buildColumnModel<LayoutColumn>>; minScrollableWidth: number };
     scrollTo: (options: ScrollToOptions) => void;
     scrollToRow: (id: RowId, align?: ScrollAlignment) => void;
     scrollToColumn: (id: string, align?: ScrollAlignment) => void;

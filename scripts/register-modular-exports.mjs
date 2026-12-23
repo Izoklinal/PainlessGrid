@@ -11,6 +11,11 @@ const paths = {
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
+    'row-selection': 'modules/row-selection',
+    'range-selection': 'modules/range-selection',
+    keyboard: 'modules/keyboard',
+    'column-layout': 'modules/column-layout',
+    clipboard: 'modules/clipboard',
     'presets/mini': 'presets/mini',
 };
 pkg.exports ??= {};
@@ -46,3 +51,21 @@ if (!changelog.includes(item)) {
         : changelog.replace(/^# [^\n]+\n/, match => match + '\n## Unreleased\n\n' + item + '\n');
     await writeFile(changelogPath, updated);
 }
+
+const selectionItem = '- Модульный Grid: RowSelectionModule, RangeSelectionModule, KeyboardModule, ClipboardModule; отдельное состояние взаимодействий, виртуальное выделение и TSV.';
+const latestChangelog = await readFile(changelogPath, 'utf8');
+if (!latestChangelog.includes(selectionItem)) {
+    await writeFile(changelogPath, latestChangelog.replace(/^## Unreleased\s*$/m, '## Unreleased\n\n' + selectionItem + '\n'));
+}
+const selectionReadme = await readFile(readmePath, 'utf8');
+if (!selectionReadme.includes('### Модули выделения')) {
+    await writeFile(readmePath, selectionReadme.trimEnd() + '\n\n### Модули выделения\n\n' +
+        'Подключайте /row-selection, /range-selection, /keyboard, /clipboard и соответствующие .css отдельно. Mini остаётся неизменным. См. [руководство](docs/modular-selection.md).\n');
+}
+
+const layoutItem = '- Модульный Grid: ColumnLayoutModule — порядок и перетаскивание колонок, закрепление, видимость, категории, сохранение ширины и конфигурации.';
+const layoutChangelog = await readFile(changelogPath, 'utf8');
+if (!layoutChangelog.includes(layoutItem)) await writeFile(changelogPath, layoutChangelog.replace(/^## Unreleased\s*$/m, '## Unreleased\n\n' + layoutItem + '\n'));
+const layoutReadme = await readFile(readmePath, 'utf8');
+if (!layoutReadme.includes('### Управление колонками')) await writeFile(readmePath, layoutReadme.trimEnd() + '\n\n### Управление колонками\n\n' +
+    'Подключайте /column-layout и /column-layout.css отдельно. Фабрика createColumnLayoutModule({ storageKey }) сохраняет настройки конкретного грида. См. [руководство](docs/modular-column-layout.md).\n');

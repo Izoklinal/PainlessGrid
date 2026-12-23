@@ -37,6 +37,20 @@ try {
         assert.equal(typeof Grid, 'function');
         assert.deepEqual(MiniModules.map(m=>m.id), ['sorting','filtering','resizing','status']);
         assert.equal(ExcelModule.id, 'excel');
+        const layout = await import('${pkg.name}/column-layout');
+        assert.equal(layout.ColumnLayoutModule.id, 'column-layout');
+        const col={id:'a',header:'A',width:100,renderCell:()=>0};
+        const initial={version:1,order:[],overrides:[]};
+        let changed;
+        const controlledLayout=layout.createColumnLayoutModule({state:initial,onChange:next=>changed=next});
+        const context={columns:[col],sourceColumns:[col],getState:f=>f,updateState:()=>assert.fail('controlled state mutated')};
+        controlledLayout.resizeColumn(context,'a',150);
+        assert.equal(changed.overrides[0].width,150);
+        assert.equal(controlledLayout.layoutColumns(context)[0].width,100);
+        assert.equal(layout.createColumnLayoutModule({state:changed}).layoutColumns(context)[0].width,150);
+        const interactionModules = await Promise.all(['row-selection','range-selection','keyboard','clipboard'].map(id=>import('${pkg.name}/'+id)));
+        assert.deepEqual(interactionModules.map((m,i)=>m[['RowSelectionModule','RangeSelectionModule','KeyboardModule','ClipboardModule'][i]].id),
+            ['row-selection','range-selection','keyboard','clipboard']);
         for(const component of [DataGrid,PagedDataGrid,VirtualTable,PainlessGrid]) assert.equal(typeof component,'function');
         assert.equal(PainlessGrid,DataGrid);
         assert.equal(buildGridView([1,2],[],defaultGridState(),undefined).rows.length,2);
@@ -53,13 +67,24 @@ try {
         import '${pkg.name}/base.css';
         import '${pkg.name}/presets/mini.css';
         import '${pkg.name}/excel.css';
+        import { RowSelectionModule, createRowSelectionModule } from '${pkg.name}/row-selection';
+        import { RangeSelectionModule } from '${pkg.name}/range-selection';
+        import { KeyboardModule } from '${pkg.name}/keyboard';
+        import { ClipboardModule, createClipboardModule } from '${pkg.name}/clipboard';
+        import '${pkg.name}/row-selection.css';
+        import '${pkg.name}/range-selection.css';
+        import '${pkg.name}/keyboard.css';
+        import '${pkg.name}/clipboard.css';
+        import { ColumnLayoutModule, createColumnLayoutModule } from '${pkg.name}/column-layout';
+        import '${pkg.name}/column-layout.css';
         type Row={ id:string; price:number };
         const columns: GridColumn<Row>[] = [
             {id:'price',header:'Цена',width:120,getValue:r=>r.price,renderCell:({row})=>row.price,aggregate:'avg'}
         ];
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
-        export const app=<><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
+        const controlled=createRowSelectionModule({selectedIds:new Set(["a"]),onSelectedIdsChange: ids=>console.log(ids.size)});
+        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
     `);
     execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'--strict','--noEmit','--target','ES2022','--module','NodeNext','--jsx','react-jsx','--noUncheckedSideEffectImports','--exactOptionalPropertyTypes',file],{stdio:'inherit'});
     const browser=await build({entryPoints:[file],outdir:consumer,bundle:true,write:false,jsx:'automatic'});
@@ -87,6 +112,8 @@ try {
     const miniGraph = await staticGraph('presets/mini.js');
     assert.ok(!/function (compileFormulas|buildXlsx)\(/.test(miniGraph));
     assert.ok(!miniGraph.includes('dg__status'));
+    assert.ok(!baseGraph.includes('pg__cell-selected') && !miniGraph.includes('pg__cell-selected'));
+    assert.ok(!baseGraph.includes('pg__row-checkbox') && !miniGraph.includes('pg__row-checkbox'));
     // Measure real consumer bundles including CSS, not source file or tarball size.
     // React/ReactDOM are external (same dependencies for every variant).
     const cases = [
@@ -94,6 +121,10 @@ try {
         ['sorting', `import {Grid} from "${pkg.name}/base"; import {SortingModule} from "${pkg.name}/sorting";`, '[Grid,SortingModule]', ['base.css','sorting.css']],
         ['mini', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini";`, '[Grid,MiniModules]', ['base.css','presets/mini.css']],
         ['mini+excel', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ExcelModule} from "${pkg.name}/excel";`, '[Grid,MiniModules,ExcelModule]', ['base.css','presets/mini.css','excel.css']],
+        ['mini+interaction', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {RowSelectionModule} from "${pkg.name}/row-selection"; import {RangeSelectionModule} from "${pkg.name}/range-selection"; import {KeyboardModule} from "${pkg.name}/keyboard"; import {ClipboardModule} from "${pkg.name}/clipboard";`, '[Grid,MiniModules,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule]', ['base.css','presets/mini.css','row-selection.css','range-selection.css','keyboard.css','clipboard.css']],
+        ['layout-only', `import {Grid} from "${pkg.name}/base"; import {ColumnLayoutModule} from "${pkg.name}/column-layout";`, '[Grid,ColumnLayoutModule]', ['base.css','column-layout.css']],
+        ['mini+layout', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ColumnLayoutModule} from "${pkg.name}/column-layout";`, '[Grid,MiniModules,ColumnLayoutModule]', ['base.css','presets/mini.css','column-layout.css']],
+        ['row-only', `import {Grid} from "${pkg.name}/base"; import {RowSelectionModule} from "${pkg.name}/row-selection";`, '[Grid,RowSelectionModule]', ['base.css','row-selection.css']],
         ['full', `import {DataGrid} from "${pkg.name}";`, 'DataGrid', ['style.css']],
     ];
     const sizes = [];
@@ -113,15 +144,23 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), name === 'mini+excel');
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+excel' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'mini+interaction' || name === 'mini+layout' ? 18000 : name === 'mini+excel' || name === 'layout-only' ? 14000 : 12000), name + ': JS budget exceeded');
         }
-        if (name === 'base' || name === 'sorting') {
+        if (name !== 'mini+layout' && name !== 'layout-only' && name !== 'full') assert.ok(!js.text.includes('pg__columns-panel') && !css.text.includes('.pg__columns-panel'), name+': column layout UI leaked');
+        if (['base','sorting','mini','mini+excel','row-only','mini+layout','layout-only'].includes(name)) {
+            assert.ok(!js.text.includes('pg__cell-selected') && !css.text.includes('.pg__cell-selected'), name + ': range UI leaked');
+        }
+        if (['base','sorting','mini','mini+excel'].includes(name)) {
+            assert.ok(!js.text.includes('pg__row-checkbox') && !css.text.includes('.pg__row-checkbox'), name + ': row selector leaked');
+        }
+        if (name === 'base' || name === 'sorting' || name === 'layout-only') {
             assert.ok(!js.text.includes('pg__filter') && !js.text.includes('pg__resize'));
             assert.ok(!css.text.includes('.pg__filter') && !css.text.includes('.pg__resize'));
         }
-        if (name === 'base') {
-            assert.ok(!js.text.includes('pg__sort') && !css.text.includes('.pg__sort'));
-            assert.ok(jsGzip <= 8500, 'base: JS budget exceeded');
+        if (name === 'base' || name === 'layout-only') {
+            const marker = name === 'layout-only' ? 'pg__sort-indicator' : 'pg__sort';
+            assert.ok(!js.text.includes(marker) && !css.text.includes('.'+marker));
+            if(name === 'base') assert.ok(jsGzip <= 8500, 'base: JS budget exceeded');
         }
     }
     assert.ok(sizes.find(s=>s.variant==='mini').jsGzip < sizes.find(s=>s.variant==='full').jsGzip / 3);

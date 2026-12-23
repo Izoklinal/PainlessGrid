@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { VirtualColumn, VirtualTableProps } from '../types.js';
+import type { ReactNode, HTMLAttributes, KeyboardEvent, ClipboardEvent } from 'react';
+import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, RowContext, RowId } from '../types.js';
 import type { DataColumn } from '../gridModel.js';
 
 /** Same column vocabulary as DataGrid; renderCell defaults to getValue. */
@@ -19,8 +19,22 @@ export interface ModuleState {
 export interface ModuleContext<T, P = undefined> extends ModuleState {
     rows: readonly T[];
     sourceRows: readonly T[];
+    /** Original definitions before layout and UI decoration. */
+    sourceColumns: readonly ResolvedGridColumn<T, P>[];
+    resizeColumn?: (id: string, width: number) => void;
     columns: readonly ResolvedGridColumn<T, P>[];
     getRowId: VirtualTableProps<T, P>['getRowId'];
+}
+
+/** View-only state is separate from the query pipeline. Shared keys are
+ * namespaced by cooperating modules, never global across Grid instances. */
+export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P> {
+    readonly rowIndex: ReadonlyMap<RowId, number>;
+    hasModule(id: string): boolean;
+    getInteractionState<S>(key: string, fallback: S): S;
+    updateInteractionState<S>(key: string, fallback: S, update: (previous: S) => S): void;
+    getTable(): VirtualTableHandle | null;
+    setColumnPreview(preview: VirtualTableProps<T, P>['columnPreview']): void;
 }
 
 /** Pure contributions, called during render. Return React components for interactive UI.
@@ -30,9 +44,20 @@ export interface GridModule<T, P = undefined> {
     readonly requires?: readonly string[];
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly sortRows?: (context: ModuleContext<T, P>) => readonly T[];
+    readonly layoutColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
+    readonly resizeColumn?: (context: ModuleContext<T, P>, id: string, width: number) => void;
     readonly decorateColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
     readonly showFilters?: boolean;
     readonly renderToolbar?: (context: ModuleContext<T, P>) => ReactNode;
+    /** Final UI phase: must not change the logical data columns or query rows.
+     * Synthetic presentation columns may be inserted (e.g. row checkboxes). */
+    readonly decorateInteractionColumns?: (columns: readonly ResolvedGridColumn<T, P>[], context: InteractionContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
+    readonly rowProps?: (row: RowContext<T, P>, context: InteractionContext<T, P>) => HTMLAttributes<HTMLTableRowElement>;
+    readonly focusable?: boolean;
+    readonly onKeyDown?: (event: KeyboardEvent<HTMLDivElement>, context: InteractionContext<T, P>) => void;
+    readonly onCopy?: (event: ClipboardEvent<HTMLDivElement>, context: InteractionContext<T, P>) => void;
+    readonly renderInteraction?: (context: InteractionContext<T, P>) => ReactNode;
+    readonly renderInteractionStatus?: (context: InteractionContext<T, P>) => ReactNode;
     readonly renderStatus?: (context: ModuleContext<T, P>) => ReactNode;
 }
 

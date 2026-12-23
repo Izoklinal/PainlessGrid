@@ -18,6 +18,8 @@
 | Пагинация и Worker | src/PagedDataGrid.tsx, src/workerSource.ts |
 | Модульный Grid | src/base.ts, src/modular/, src/modules/, src/presets/ |
 | Общие примитивы запросов | src/engine/values.ts, src/engine/filtering.ts, src/engine/sorting.ts |
+| Выделение, навигация, TSV | src/engine/selection.ts, src/modular/cells.tsx |
+| Макет колонок | src/engine/columnLayout.ts, src/modules/column-layout.tsx |
 | Внешний API | src/index.ts, src/gridTypes.ts, src/core.ts |
 | Тесты | tests/, e2e/, scripts/check-package.mjs |
 
@@ -51,3 +53,7 @@
 Нетривиальные решения фиксируем отдельным файлом docs/adr/NNNN-title.md: контекст, решение, альтернативы, последствия. Решение о единственном источнике кода — [0001](adr/0001-single-source.md).
 
 Модульная ветка UI описана в [руководстве](modular-grid.md) и [ADR 0002](adr/0002-modular-grid.md). Она использует тот же VirtualTable, но не импортирует полный DataGrid.
+
+Модульный Grid отделяет query state от namespaces взаимодействия, чтобы при выделении не повторять обработку всего набора данных. Подробнее: [ADR 0003](adr/0003-interaction-state.md).
+
+Логическая фаза layoutColumns и временный drag preview описаны в [ADR 0004](adr/0004-modular-column-layout.md).
