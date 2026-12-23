@@ -31,7 +31,7 @@ try {
         import assert from 'node:assert/strict';
         import { DataGrid, PagedDataGrid, VirtualTable, PainlessGrid } from '${pkg.name}';
         import { defaultGridState, buildGridView } from '${pkg.name}/core';
-        import { Grid } from '${pkg.name}/base';
+        import { Grid, resolveModules } from '${pkg.name}/base';
         import { MiniModules } from '${pkg.name}/presets/mini';
         import { ExcelModule } from '${pkg.name}/excel';
         assert.equal(typeof Grid, 'function');
@@ -42,6 +42,24 @@ try {
         const advanced=await import('${pkg.name}/advanced-filtering');
         assert.equal(advanced.AdvancedFilteringModule.id,'advanced-filtering');
         assert.equal(advanced.filterAdvancedRows([1,2],[{id:'a',getValue:r=>r}],{version:1,search:'',filters:[{columnId:'a',mode:'and',clauses:[{type:'number',operator:'gt',value:'1'}]}]}).length,1);
+        const formatting = await import('${pkg.name}/formatting');
+        assert.equal(formatting.FormattingModule.id,'formatting');
+        const analytics=await import('${pkg.name}/analytics');
+        assert.equal(analytics.AnalyticsModule.id,'analytics');
+        const settings=await import('${pkg.name}/settings');
+        const menu=(await import('${pkg.name}/context-menu')).ContextMenuModule;
+        assert.throws(()=>resolveModules([analytics.AnalyticsModule]),/requires a UI host/);
+        assert.throws(()=>resolveModules([formatting.FormattingModule,menu]),/requires a UI host/);
+        assert.equal(resolveModules([analytics.AnalyticsModule,menu]).length,2);
+        assert.equal(resolveModules([analytics.AnalyticsModule,settings.SettingsHostModule]).length,2);
+        assert.equal(resolveModules([formatting.createFormattingModule({headless:true})]).length,1);
+        assert.equal(resolveModules([analytics.createAnalyticsModule({headless:true})]).length,1);
+        assert.throws(()=>resolveModules([settings.createSettingsHostModule({showButton:false})]),/requires a UI host/);
+        assert.equal(resolveModules([settings.createSettingsHostModule({showButton:false}),menu]).length,2);
+        assert.throws(()=>resolveModules([settings.SettingsModule,settings.SettingsHostModule]),/duplicate/);
+        assert.equal(settings.SettingsHostModule.configureTable,undefined);
+        assert.equal(analytics.readAnalyticsState({version:1,showTotals:true}).showTotals,true);
+        assert.deepEqual(formatting.readFormattingState({version:1,columns:[{columnId:'a',format:'rubles'}]}).columns,[{columnId:'a',format:'rubles'}]);
         const layout = await import('${pkg.name}/column-layout');
         assert.equal(layout.ColumnLayoutModule.id, 'column-layout');
         const col={id:'a',header:'A',width:100,renderCell:()=>0};
@@ -88,6 +106,10 @@ try {
         import '${pkg.name}/settings.css';
         import { createAdvancedFilteringModule } from '${pkg.name}/advanced-filtering';
         import '${pkg.name}/advanced-filtering.css';
+        import {createFormattingModule} from '${pkg.name}/formatting';
+        import {createAnalyticsModule} from '${pkg.name}/analytics';
+        import '${pkg.name}/analytics.css';
+        import '${pkg.name}/formatting.css';
         type Row={ id:string; price:number };
         const columns: GridColumn<Row>[] = [
             {id:'price',header:'Цена',width:120,getValue:r=>r.price,renderCell:({row})=>row.price,aggregate:'avg'}
@@ -95,7 +117,7 @@ try {
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
         const controlled=createRowSelectionModule({selectedIds:new Set(["a"]),onSelectedIdsChange: ids=>console.log(ids.size)});
-        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
+        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"}),createFormattingModule({storageKey:"format"}),createAnalyticsModule({storageKey:"analytics"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
     `);
     execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'--strict','--noEmit','--target','ES2022','--module','NodeNext','--jsx','react-jsx','--noUncheckedSideEffectImports','--exactOptionalPropertyTypes',file],{stdio:'inherit'});
     const browser=await build({entryPoints:[file],outdir:consumer,bundle:true,write:false,jsx:'automatic'});
@@ -137,10 +159,15 @@ try {
         ['mini+layout', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ColumnLayoutModule} from "${pkg.name}/column-layout";`, '[Grid,MiniModules,ColumnLayoutModule]', ['base.css','presets/mini.css','column-layout.css']],
         ['row-only', `import {Grid} from "${pkg.name}/base"; import {RowSelectionModule} from "${pkg.name}/row-selection";`, '[Grid,RowSelectionModule]', ['base.css','row-selection.css']],
         ['menu-only', `import {Grid} from "${pkg.name}/base"; import {ContextMenuModule} from "${pkg.name}/context-menu";`, '[Grid,ContextMenuModule]', ['base.css','context-menu.css']],
+        ['settings-host-only', `import {Grid} from "${pkg.name}/base"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,SettingsHostModule]', ['base.css','settings.css']],
         ['settings-only', `import {Grid} from "${pkg.name}/base"; import {SettingsModule} from "${pkg.name}/settings";`, '[Grid,SettingsModule]', ['base.css','settings.css']],
         ['mini+surfaces', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ContextMenuModule} from "${pkg.name}/context-menu"; import {SettingsModule} from "${pkg.name}/settings";`, '[Grid,MiniModules,ContextMenuModule,SettingsModule]', ['base.css','presets/mini.css','context-menu.css','settings.css']],
         ['advanced-only', `import {Grid} from "${pkg.name}/base"; import {AdvancedFilteringModule} from "${pkg.name}/advanced-filtering";`, '[Grid,AdvancedFilteringModule]', ['base.css','advanced-filtering.css']],
         ['mini+advanced', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {AdvancedFilteringModule} from "${pkg.name}/advanced-filtering";`, '[Grid,MiniModules,AdvancedFilteringModule]', ['base.css','presets/mini.css','advanced-filtering.css']],
+        ['formatting-only', `import {Grid} from "${pkg.name}/base"; import {FormattingModule} from "${pkg.name}/formatting";`, '[Grid,FormattingModule]', ['base.css','formatting.css']],
+        ['mini+formatting', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {FormattingModule} from "${pkg.name}/formatting";`, '[Grid,MiniModules,FormattingModule]', ['base.css','presets/mini.css','formatting.css']],
+        ['analytics-only', `import {Grid} from "${pkg.name}/base"; import {AnalyticsModule} from "${pkg.name}/analytics";`, '[Grid,AnalyticsModule]', ['base.css','analytics.css']],
+        ['mini+analytics', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {AnalyticsModule} from "${pkg.name}/analytics";`, '[Grid,MiniModules,AnalyticsModule]', ['base.css','presets/mini.css','analytics.css']],
         ['full', `import {DataGrid} from "${pkg.name}";`, 'DataGrid', ['style.css']],
     ];
     const sizes = [];
@@ -160,11 +187,14 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), name === 'mini+excel');
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+advanced' ? 20000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
         }
+        if (!['analytics-only','mini+analytics'].includes(name)) assert.ok(!js.text.includes('pg__analytics-group')&&!css.text.includes('.pg__analytics-group'),name+': analytics leaked');
+        if (!['formatting-only','mini+formatting'].includes(name)) assert.ok(!js.text.includes('pg__format-panel')&&!css.text.includes('.pg__format-panel'),name+': formatting leaked');
         if (!['advanced-only','mini+advanced'].includes(name)) assert.ok(!js.text.includes('pg__af-dialog')&&!css.text.includes('.pg__af-dialog'),name+': advanced filtering leaked');
         if (!['menu-only','mini+surfaces','full'].includes(name)) assert.ok(!js.text.includes('pg__context-menu')&&!css.text.includes('.pg__context-menu'),name+': menu leaked');
-        if (!['settings-only','mini+surfaces','full'].includes(name)) assert.ok(!js.text.includes('pg__settings-dialog')&&!css.text.includes('.pg__settings-dialog'),name+': settings leaked');
+        if(name==='settings-host-only')assert.ok(!js.text.includes('Высота строки'),name+': table settings leaked');
+        if (!['settings-host-only','settings-only','mini+surfaces','full'].includes(name)) assert.ok(!js.text.includes('pg__settings-dialog')&&!css.text.includes('.pg__settings-dialog'),name+': settings leaked');
         if (name !== 'mini+layout' && name !== 'layout-only' && name !== 'full') assert.ok(!js.text.includes('pg__columns-panel') && !css.text.includes('.pg__columns-panel'), name+': column layout UI leaked');
         if (['base','sorting','mini','mini+excel','row-only','mini+layout','layout-only'].includes(name)) {
             assert.ok(!js.text.includes('pg__cell-selected') && !css.text.includes('.pg__cell-selected'), name + ': range UI leaked');

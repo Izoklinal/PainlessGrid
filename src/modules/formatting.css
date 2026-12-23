@@ -1,0 +1,15 @@
+.pg .vt__cell.pg__format-bg:not(.pg__cell-selected){background-color:var(--pg-format-bg)}
+.pg .vt__cell.pg__format-text,.pg .vt__cell.pg__format-text .vt__value,.pg .vt__cell.pg__format-text .vt__value span{color:var(--pg-format-color)}
+.pg .vt__cell.pg__format-bar>.vt__content{background-image:var(--pg-format-bar);background-repeat:no-repeat;background-size:100% 65%;background-position:center}
+.pg__format-panel{display:grid;gap:10px;min-width:0}
+.pg__format-panel h3{margin:4px 0;font-size:14px}
+.pg__format-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pg__format-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pg__format-line{display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:wrap}
+.pg__format-line>select,.pg__format-line>input:not([type=color]){flex:1;min-width:0}
+.pg__format-panel .pg__format-line>button{flex-shrink:0}
+.pg__format-panel .pg__format-square{display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;line-height:1;font-size:18px}
+.pg__format-panel .pg__format-line input[type=color]{box-sizing:border-box;width:36px;height:32px;padding:3px;flex-shrink:0;cursor:pointer}
+.pg__format-color{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pg__format-rule{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--color-border,#dce1e6);border-radius:7px}
+@media(max-width:480px){.pg__format-fields{grid-template-columns:1fr}}

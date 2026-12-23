@@ -9,6 +9,8 @@ const paths = {
     sorting: 'modules/sorting',
     filtering: 'modules/filtering',
     'advanced-filtering': 'modules/advanced-filtering',
+    formatting: 'modules/formatting',
+    analytics: 'modules/analytics',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -90,3 +92,21 @@ if(!advancedReadme.includes('### Расширенная фильтрация'))a
 const advancedUiItem='- Модульный Grid: компактный быстрый фильтр с кнопкой-воронкой и немодальным редактором условий/значений; быстрый поиск сочетается с расширенными фильтрами.';
 const advancedUiChangelog=await readFile(changelogPath,'utf8');
 if(!advancedUiChangelog.includes(advancedUiItem))await writeFile(changelogPath,advancedUiChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+advancedUiItem+'\n'));
+
+const formatItem='- Модульный Grid: FormattingModule — цвет столбцов, форматы чисел и дат, условное форматирование на основе отфильтрованных строк.';
+const formatChangelog=await readFile(changelogPath,'utf8');
+if(!formatChangelog.includes(formatItem))await writeFile(changelogPath,formatChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+formatItem+'\n'));
+const formatReadme=await readFile(readmePath,'utf8');
+if(!formatReadme.includes('### Оформление'))await writeFile(readmePath,formatReadme.trimEnd()+'\n\n### Оформление\n\nПодключайте /formatting и /formatting.css. Форматы и правила сохраняются отдельно от макета. См. [руководство](docs/modular-formatting.md).\n');
+
+const analyticsItem='- Модульный Grid: AnalyticsModule — общие и групповые итоги, группировка, сортировка по агрегатам, выбор и копирование итогов; кнопка настроек всегда доступна по умолчанию.';
+const analyticsChangelog=await readFile(changelogPath,'utf8');
+if(!analyticsChangelog.includes(analyticsItem))await writeFile(changelogPath,analyticsChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+analyticsItem+'\n'));
+const analyticsReadme=await readFile(readmePath,'utf8');
+if(!analyticsReadme.includes('### Итоги и группировка'))await writeFile(readmePath,analyticsReadme.trimEnd()+'\n\n### Итоги и группировка\n\nПодключайте /analytics и /analytics.css. См. [руководство](docs/modular-analytics.md).\n');
+
+const dependencyItem='- Модульный Grid: requiresAny/optional/conflicts/requiresUI/headless, публичный resolveModules и минимальный SettingsHostModule; проверка доступности управления Analytics/Formatting.';
+const dependencyChangelog=await readFile(changelogPath,'utf8');
+if(!dependencyChangelog.includes(dependencyItem))await writeFile(changelogPath,dependencyChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+dependencyItem+'\n'));
+const dependencyReadme=await readFile(readmePath,'utf8');
+if(!dependencyReadme.includes('### Зависимости модулей'))await writeFile(readmePath,dependencyReadme.trimEnd()+'\n\n### Зависимости модулей\n\nМодули явно объявляют обязательные, альтернативные, опциональные зависимости и UI-хосты. См. [зависимости и headless](docs/modular-dependencies.md).\n');

@@ -18,10 +18,11 @@ const groupsOf = (items: readonly ModularMenuItem[]) => {
     return [...groups];
 };
 function targetAt<T,P>(ctx: InteractionContext<T,P>, viewport: HTMLElement, element: Element): GridMenuTarget {
-    const cell = element.closest<HTMLElement>('td.vt__cell,th.vt__header,th.vt__filter');
+    const cell = element.closest<HTMLElement>('td.vt__cell,th.vt__header,th.vt__filter,[data-pg-summary-id]');
     if (!cell || !viewport.contains(cell)) return {kind:'table'};
     const position = ctx.getTable()?.getColumnLayout?.().model.positions[Number(cell.getAttribute('aria-colindex'))-1];
     const columnId = position && ctx.columns.some(c => c.id === position.column.id && !c.hidden) ? position.column.id : undefined;
+    if(cell.dataset.pgSummaryId)return {kind:'summary',summaryId:cell.dataset.pgSummaryId,...(columnId===undefined?{}:{columnId})};
     if (cell.tagName === 'TH') return columnId === undefined ? {kind:'table'} : {kind:'header',columnId};
     const index = Number(cell.closest('tr')?.getAttribute('data-pg-menu-row') ?? NaN);
     if (!Number.isInteger(index) || index < 0 || index >= ctx.rows.length) return {kind:'table'};
@@ -162,7 +163,7 @@ function Controller<T,P>({ctx,onError}:{ctx:InteractionContext<T,P>;onError?: ((
 export function createContextMenuModule(options:ContextMenuOptions={}) {
     return Object.freeze({
         id:'context-menu', focusable:true,
-        rowProps<T,P>(row:import('../types.js').RowContext<T,P>) {return {'data-pg-menu-row':row.index} as HTMLAttributes<HTMLTableRowElement>;},
+        rowProps<T,P>(row:import('../types.js').RowContext<T,P>,ctx:InteractionContext<T,P>) {return {'data-pg-menu-row':ctx.rowIndex.get(row.id)} as HTMLAttributes<HTMLTableRowElement>;},
         renderInteraction<T,P>(ctx:InteractionContext<T,P>) {return <Controller ctx={ctx} onError={options.onError}/>;},
     });
 }

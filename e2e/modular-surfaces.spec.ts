@@ -105,7 +105,7 @@ test('settings: separate modules, table persistence, custom extension and export
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await page.getByLabel('Контекстное меню').check();
-    await expect(grid.getByRole('button',{name:'Настройки',exact:true})).toHaveCount(0);
+    await expect(grid.getByRole('button',{name:'Настройки',exact:true})).toBeVisible();
     const sub=await open(page,grid.locator('.vt__row td').first(),'Таблица');
     await sub.getByRole('menuitem',{name:'Настройки таблицы'}).click();
     await expect(dialog).toBeVisible();

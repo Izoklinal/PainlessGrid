@@ -1,10 +1,12 @@
 import type { ReactNode, HTMLAttributes, KeyboardEvent, ClipboardEvent } from 'react';
 import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, RowContext, RowId } from '../types.js';
-import type { DataColumn } from '../gridModel.js';
+import type { DataColumn, GridValue } from '../gridModel.js';
+import type { ModuleDependencies } from './registry.js';
 
 /** Same column vocabulary as DataGrid; renderCell defaults to getValue. */
 export interface ModularGridColumn<T, P = undefined> extends Omit<VirtualColumn<T, P>, 'renderCell'>, DataColumn<T> {
     label?: string;
+    formatValue?: (value: GridValue) => ReactNode;
     renderCell?: VirtualColumn<T, P>['renderCell'];
 }
 
@@ -19,7 +21,8 @@ export interface ModuleState {
 export type GridMenuTarget =
     | { kind: 'table' }
     | { kind: 'header'; columnId: string }
-    | { kind: 'cell'; rowId: RowId; columnId?: string };
+    | { kind: 'cell'; rowId: RowId; columnId?: string }
+    | { kind: 'summary'; summaryId: string; columnId?: string };
 
 export interface ModularMenuItem {
     id: string;
@@ -39,8 +42,17 @@ export interface GridSettingsTab {
 export type GridTableOptions<T, P = undefined> = Pick<VirtualTableProps<T, P>,
     'rowHeight' | 'stickyHeader' | 'showHeader' | 'showGroups' | 'className'>;
 
+export type GridPresentation<T,P> = Pick<VirtualTableProps<T,P>, 'rowLayout'|'summaryRows'|'renderGroupRow'|'renderGroupSummaryCell'> & {
+    values: ReadonlyMap<string, ReadonlyMap<string, GridValue>>;
+};
+export type PresentedRow<T> = {kind:'data'; id:RowId; row:T} | {kind:'summary'; id:string};
+export interface PresentedCells<T> {
+    rows: readonly PresentedRow<T>[];
+    index: ReadonlyMap<RowId, number>;
+}
 export interface ModuleContext<T, P = undefined> extends ModuleState {
     rows: readonly T[];
+    getModuleState<S>(id: string, fallback:S): S;
     sourceRows: readonly T[];
     /** Original definitions before layout and UI decoration. */
     sourceColumns: readonly ResolvedGridColumn<T, P>[];
@@ -53,6 +65,8 @@ export interface ModuleContext<T, P = undefined> extends ModuleState {
 /** View-only state is separate from the query pipeline. Shared keys are
  * namespaced by cooperating modules, never global across Grid instances. */
 export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P> {
+    readonly presentation?: GridPresentation<T,P> | undefined;
+    readonly presentedCells?: PresentedCells<T> | undefined;
     readonly rowIndex: ReadonlyMap<RowId, number>;
     getMenuItems(target: GridMenuTarget): readonly ModularMenuItem[];
     getSettingsTabs(): readonly GridSettingsTab[];
@@ -65,9 +79,9 @@ export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P
 
 /** Pure contributions, called during render. Return React components for interactive UI.
  * Do not call React hooks in these callbacks, mutate inputs, or update state during render. */
-export interface GridModule<T, P = undefined> {
-    readonly id: string;
-    readonly requires?: readonly string[];
+export interface GridModule<T, P = undefined> extends ModuleDependencies {
+    readonly buildRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>) => GridPresentation<T,P> | undefined;
+    readonly summaryCellProps?: (id:string,columnId:string,context:InteractionContext<T,P>) => HTMLAttributes<HTMLTableCellElement> | undefined;
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly sortRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly layoutColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];

@@ -7,11 +7,13 @@ import './settings.css';
 interface DialogState { open: boolean; tab: string | null }
 const DIALOG = 'pg.settings.dialog', CLOSED: DialogState = {open:false,tab:null};
 const TABLE = 'pg.settings.table';
-export interface SettingsOptions {
+export interface SettingsHostOptions {
+    /** Toolbar trigger is visible by default; false requires a context-menu host. */
+    showButton?: boolean;
+}
+export interface SettingsOptions extends SettingsHostOptions {
     /** Unique per table. Persists only this module's table options. */
     storageKey?: string;
-    /** Force toolbar trigger, or hide it when ContextMenuModule is present (default). */
-    showButton?: boolean;
     onStorageError?: (error:unknown)=>void;
 }
 function SettingsDialog({tabs,active,choose,close}:{
@@ -47,7 +49,7 @@ function SettingsDialog({tabs,active,choose,close}:{
                         onClick={()=>choose(tab.id)}>{tab.label}</button>)}
                 </div>
                 <div role="tabpanel" className="pg__settings-content" id={id+'-panel'} aria-labelledby={selected?id+'-tab-'+tabs.indexOf(selected):undefined}>
-                    {selected ? <div key={selected.id}>{selected.render()}</div> : null}
+                    {selected ? <div key={selected.id}>{selected.render()}</div> : <p>Нет доступных настроек.</p>}
                 </div>
             </div>
             <footer><button type="button" onClick={close}>Готово</button></footer>
@@ -86,10 +88,8 @@ export function createSettingsModule(options:SettingsOptions={}) {
         ctx.updateInteractionState(TABLE,fallback,()=>next);
         if(options.storageKey)try{localStorage.setItem(options.storageKey,JSON.stringify(next));fallback=next;}catch(err){options.onStorageError?.(err);}
     };
-    const open=<T,P>(ctx:InteractionContext<T,P>)=>ctx.updateInteractionState(DIALOG,CLOSED,old=>({...old,open:true}));
     return Object.freeze({
-        id:'settings',
-        contextMenuItems<T,P>(ctx:InteractionContext<T,P>) {return [{id:'open',group:'Таблица',label:'Настройки таблицы',run:()=>open(ctx)}];},
+        ...createSettingsHostModule(options),
         configureTable<T,P>(ctx:InteractionContext<T,P>) {
             const s=read(ctx);
             return {
@@ -112,8 +112,17 @@ export function createSettingsModule(options:SettingsOptions={}) {
         settingsTabs<T,P>(ctx:InteractionContext<T,P>):readonly GridSettingsTab[] {
             return [{id:'table',label:'Таблица',render:()=> <TablePanel ctx={ctx} state={read(ctx)} change={next=>change(ctx,next)}/>}];
         },
+    });
+}
+/** Minimal settings surface: only the tabs provided by installed modules. */
+export function createSettingsHostModule(options:SettingsHostOptions={}) {
+    const open=<T,P>(ctx:InteractionContext<T,P>)=>ctx.updateInteractionState(DIALOG,CLOSED,old=>({...old,open:true}));
+    return Object.freeze({
+        id:'settings',
+        ...(options.showButton===false?{requiresUI:['context-menu'] as const}:{}),
+        contextMenuItems<T,P>(ctx:InteractionContext<T,P>) {return [{id:'open',group:'Таблица',label:'Настройки таблицы',run:()=>open(ctx)}];},
         renderInteractionToolbar<T,P>(ctx:InteractionContext<T,P>){
-            return (options.showButton??!ctx.hasModule('context-menu'))?<button type="button" className="pg__settings-trigger" onClick={()=>open(ctx)}>Настройки</button>:null;
+            return (options.showButton??true)?<button type="button" className="pg__settings-trigger" onClick={()=>open(ctx)}>Настройки</button>:null;
         },
         renderInteraction<T,P>(ctx:InteractionContext<T,P>){
             const s=ctx.getInteractionState(DIALOG,CLOSED);
@@ -126,4 +135,5 @@ export function createSettingsModule(options:SettingsOptions={}) {
         },
     });
 }
-export const SettingsModule=createSettingsModule();
+export const SettingsHostModule=/* @__PURE__ */ createSettingsHostModule();
+export const SettingsModule=/* @__PURE__ */ createSettingsModule();

@@ -4,7 +4,7 @@ import { VirtualTable } from '../VirtualTable.js';
 import { valueText } from '../engine/values.js';
 import { collectContributions } from './contributions.js';
 import { resolveModules } from './registry.js';
-import type { GridModule, GridProps, InteractionContext, ModuleContext, ResolvedGridColumn } from './types.js';
+import type { GridModule, GridProps, InteractionContext, ModuleContext, ResolvedGridColumn, GridPresentation, PresentedCells, PresentedRow } from './types.js';
 import type { VirtualTableHandle, RowId, RowContext, VirtualTableProps } from '../types.js';
 import './Grid.css';
 
@@ -37,6 +37,7 @@ export function Grid<T, P = undefined>({
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
                 rows: viewRows, sourceRows: rows, sourceColumns: baseColumns, columns: viewColumns, getRowId,
+                getModuleState: <S,>(id:string,fallback:S):S => resolved.some(m=>m.id===id) && states.has(id) ? states.get(id) as S : fallback,
                 hasModule: id => resolved.some(m => m.id === id),
                 ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
                 getState: <S,>(fallback: S): S => states.has(module.id) ? states.get(module.id) as S : fallback,
@@ -65,8 +66,10 @@ export function Grid<T, P = undefined>({
     }, [interactive, view.rows, getRowId]);
     const collect = <V extends { id: string },>(provider: (module: GridModule<T,P>) => readonly V[] | undefined): V[] =>
         collectContributions(resolved,provider);
+    let presentation: GridPresentation<T,P> | undefined;
+    let presentedCells: PresentedCells<T> | undefined;
     const interactionContext = (module: GridModule<T, P>): InteractionContext<T, P> => ({
-        ...view.context(module), rowIndex,
+        ...view.context(module), rowIndex, presentation, presentedCells,
         getMenuItems: target => collect(m => m.contextMenuItems?.(interactionContext(m), target)),
         getSettingsTabs: () => collect(m => m.settingsTabs?.(interactionContext(m))),
         tableOptions: tableProps,
@@ -80,6 +83,26 @@ export function Grid<T, P = undefined>({
             });
         },
     });
+    let configured = tableProps;
+    for (const module of resolved) if (module.configureTable) configured = { ...configured, ...module.configureTable(interactionContext(module)) };
+    presentation = useMemo(() => {
+        const owners=resolved.filter(m=>m.buildRowPresentation);
+        if(owners.length>1)throw new Error('PainlessGrid: multiple row presentation modules');
+        return owners[0]?.buildRowPresentation?.(view.context(owners[0]), configured);
+    },[resolved,view,configured.rowHeight,configured.showHeader]);
+    const summaryModules=resolved.filter(m=>m.summaryCellProps);
+    const hasSummarySelection=summaryModules.length>0;
+    presentedCells = useMemo(() => {
+        if(!presentation || !hasSummarySelection)return undefined;
+        const cells: PresentedRow<T>[] = (presentation.summaryRows??[]).map(r=>({kind:'summary',id:r.id}));
+        if(presentation.rowLayout){
+            for(const r of presentation.rowLayout.positions){
+                if(!('kind' in r))cells.push({kind:'data',id:r.id,row:r.row});
+                else if(r.kind==='group-summary')cells.push({kind:'summary',id:r.id});
+            }
+        }else for(const row of view.rows)cells.push({kind:'data',id:getRowId(row),row});
+        return {rows:cells,index:new Map(cells.map((r,i)=>[JSON.stringify([r.kind,r.id]),i]))};
+    },[presentation,hasSummarySelection,view.rows,getRowId]);
     let display = view.columns;
     for (const module of resolved) if (module.decorateInteractionColumns) display = module.decorateInteractionColumns(display, interactionContext(module));
     const rowModules = resolved.filter(m => m.rowProps);
@@ -100,8 +123,7 @@ export function Grid<T, P = undefined>({
         const node = module.renderInteractionToolbar?.(interactionContext(module));
         return node == null || node === false ? [] : [<Fragment key={module.id}>{node}</Fragment>];
     });
-    let configured = tableProps;
-    for (const module of resolved) if (module.configureTable) configured = { ...configured, ...module.configureTable(interactionContext(module)) };
+
     const staticStatus = useMemo(() => new Map(resolved.filter(module => module.renderStatus).map(module =>
         [module.id, module.renderStatus!(view.context(module))])), [resolved, view]);
     const status = resolved.filter(module => module.renderStatus || module.renderInteractionStatus);
@@ -110,7 +132,10 @@ export function Grid<T, P = undefined>({
         {(toolbar.length > 0 || interactionToolbar.length > 0) && <div className="pg__toolbar">
             {toolbar}{interactionToolbar}
         </div>}
-        <VirtualTable {...configured} rows={view.rows} columns={display} getRowId={getRowId}
+        <VirtualTable {...configured} {...presentation} getSummaryCellProps={presentation ? (id,column)=>{
+            const props=summaryModules.flatMap(m=>{const p=m.summaryCellProps?.(id,column.id,interactionContext(m));return p?[p]:[];});
+            return {...Object.assign({},...props), 'data-pg-summary-id':id};
+        } : undefined} rows={view.rows} columns={display} getRowId={getRowId}
             {...(rowProps ? { getRowProps: rowProps } : {})} apiRef={bindTable}
             columnPreview={preview}
             containerProps={!interactive ? containerProps ?? {} : {

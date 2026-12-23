@@ -410,6 +410,15 @@ export function VirtualTable<T, P = undefined>({
         getViewport: () => viewport,
         getColumnLayout: () => ({ model: columnModel, minScrollableWidth }),
         scrollTo: options => wrapperRef.current?.scrollTo(options),
+        scrollToSummary: (id,align='nearest')=>{
+            const el=wrapperRef.current;if(!el)return;
+            const fixed=summaryLayout.find(r=>r.item.id===id);
+            if(fixed){if(!verticalSticky)el.scrollTo({top:scrollOffset(fixed.offset,fixed.offset+fixed.height,el.scrollTop,el.clientHeight,align)});return;}
+            const row=rowModel.positions.find(p=>'kind' in p&&p.kind==='group-summary'&&p.id===id);
+            if(!row)return;
+            const offset=verticalSticky?0:headerHeight;
+            el.scrollTo({top:scrollOffset(row.start+offset,row.end+offset,el.scrollTop,Math.max(1,el.clientHeight-(verticalSticky?headerHeight+pinned.bottomHeight:0)),align)});
+        },
         scrollToRow: (id, align = 'nearest') => {
             const top = pinned.top.find(p => p.id === id), bottom = pinned.bottom.find(p => p.id === id);
             if (verticalSticky && (top || bottom)) return;
@@ -427,7 +436,7 @@ export function VirtualTable<T, P = undefined>({
             const size = Math.max(1, el.clientWidth - columnModel.leftWidth - columnModel.rightWidth);
             el.scrollTo({ left: scrollOffset(column.start - columnModel.leftWidth, column.end - columnModel.leftWidth, el.scrollLeft, size, align) });
         },
-    }), [rowModel, columnModel, viewport, verticalSticky, headerHeight, baseHeaderHeight, pinned]);
+    }), [rowModel, columnModel, viewport, verticalSticky, headerHeight, baseHeaderHeight, pinned, summaryLayout]);
 
     const renderDataRow = (position: RowPosition<T>, index: number, rowPin?: { side: 'top' | 'bottom'; offset: number }) =>
         <MemoBodyRow key={typeof position.id + ':' + position.id}

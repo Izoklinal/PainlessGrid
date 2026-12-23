@@ -61,3 +61,12 @@
 Дескрипторные меню и вкладки без зависимостей между UI-хостами и функциями: [ADR 0005](adr/0005-modular-surfaces.md), [API](modular-surfaces.md).
 
 Типизированная расширенная фильтрация плоских клиентских данных — [ADR 0006](adr/0006-modular-advanced-filtering.md), [API](modular-advanced-filtering.md).
+
+Условное форматирование модульного грида: [ADR 0007](adr/0007-modular-formatting.md), [API](modular-formatting.md).
+
+Модуль Analytics предоставляет фазу представления после фильтрации, сортировки
+и компоновки колонок. Геометрия и агрегаты мемоизированы независимо от выбора
+ячеек, меню и прокрутки. Контракт GridPresentation хранит значения итогов отдельно
+от исходных объектов; общий движок группировки/агрегации используется также Full DataGrid.
+
+Явные зависимости модулей и минимальный SettingsHostModule: [ADR 0009](adr/0009-module-dependencies.md), [API](modular-dependencies.md).

@@ -138,6 +138,22 @@
     "./advanced-filtering.css": {
       "types": "./dist/modules/advanced-filtering.css.d.ts",
       "default": "./dist/modules/advanced-filtering.css"
+    },
+    "./formatting": {
+      "types": "./dist/modules/formatting.d.ts",
+      "import": "./dist/modules/formatting.js"
+    },
+    "./formatting.css": {
+      "types": "./dist/modules/formatting.css.d.ts",
+      "default": "./dist/modules/formatting.css"
+    },
+    "./analytics": {
+      "types": "./dist/modules/analytics.d.ts",
+      "import": "./dist/modules/analytics.js"
+    },
+    "./analytics.css": {
+      "types": "./dist/modules/analytics.css.d.ts",
+      "default": "./dist/modules/analytics.css"
     }
   },
   "sideEffects": [

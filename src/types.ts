@@ -58,6 +58,7 @@ export interface VirtualTableHandle {
     /** Actual effective layout, including synthetic columns and responsive unpinning. */
     getColumnLayout?: () => { model: ReturnType<typeof import('./model.js').buildColumnModel<LayoutColumn>>; minScrollableWidth: number };
     scrollTo: (options: ScrollToOptions) => void;
+    scrollToSummary?: (id:string,align?:ScrollAlignment)=>void;
     scrollToRow: (id: RowId, align?: ScrollAlignment) => void;
     scrollToColumn: (id: string, align?: ScrollAlignment) => void;
 }
@@ -74,7 +75,7 @@ export interface VirtualTableProps<T, P = undefined> {
     /** Fixed summary rows in visual order; ignored when the legacy summary is supplied. */
     summaryRows?: readonly VirtualSummaryRow<T,P>[] | undefined;
     rowLayout?: import('./model.js').RowLayout<T>;
-    getSummaryCellProps?: (id: string, column: VirtualColumn<T,P>, kind: 'overall' | 'group') => HTMLAttributes<HTMLTableCellElement>;
+    getSummaryCellProps?: ((id: string, column: VirtualColumn<T,P>, kind: 'overall' | 'group') => HTMLAttributes<HTMLTableCellElement>) | undefined;
     renderGroupSummaryCell?: (summary: import('./model.js').GroupSummaryPosition, column: VirtualColumn<T,P>) => ReactNode;
     renderGroupRow?: (group: import('./model.js').GroupPosition) => ReactNode;
     renderColumnGroup?: (label: string) => ReactNode;

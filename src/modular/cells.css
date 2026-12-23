@@ -1,4 +1,4 @@
-.pg .vt__cell.pg__range-cell { user-select: none; }
-.pg .vt__cell.pg__cell-selected { background-color: color-mix(in srgb, var(--vt-resolved-accent, var(--color-primary, #2563eb)) 19%, var(--vt-row-background, var(--vt-resolved-surface, white))); }
-.pg .vt__cell.pg__cell-active { box-shadow: inset 0 0 0 2px var(--vt-resolved-accent, var(--color-primary, #2563eb)); }
+.pg .vt :is(.vt__cell,.vt__summary,.vt__group-summary).pg__range-cell { user-select: none; }
+.pg .vt :is(.vt__cell,.vt__summary,.vt__group-summary).pg__cell-selected { background-color: color-mix(in srgb, var(--vt-resolved-accent, var(--color-primary, #2563eb)) 19%, var(--vt-row-background, var(--vt-resolved-surface, white))); }
+.pg .vt :is(.vt__cell,.vt__summary,.vt__group-summary).pg__cell-active { box-shadow: inset 0 0 0 2px var(--vt-resolved-accent, var(--color-primary, #2563eb)); }
 .pg > .vt:focus-visible { outline: 2px solid var(--vt-resolved-accent, var(--color-primary, #2563eb)); outline-offset: -2px; }

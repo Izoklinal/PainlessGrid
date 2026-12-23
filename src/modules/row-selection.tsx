@@ -66,7 +66,7 @@ export function createRowSelectionModule(options: RowSelectionOptions = {}) {
                     commit={next => commit(ctx, next, null)} />,
                 renderCell: ({ id, index }) => <Checkbox label={'Выделить строку ' + String(id)} checked={selected.has(id)} change={(checked, shift) => {
                     const start = anchor === null ? undefined : ctx.rowIndex.get(anchor);
-                    const affected = shift && start !== undefined ? rowIdRange(ctx.rows, ctx.getRowId, start, index) : [id];
+                    const affected = shift && start !== undefined ? rowIdRange(ctx.rows, ctx.getRowId, start, ctx.rowIndex.get(id) ?? index) : [id];
                     const next = options.multiple === false ? (checked ? new Set([id]) : new Set<RowId>())
                         : toggleRowIds(selected, affected, checked);
                     commit(ctx, next, shift && start !== undefined ? anchor : id);
