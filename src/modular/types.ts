@@ -1,10 +1,13 @@
 import type { ReactNode, HTMLAttributes, KeyboardEvent, ClipboardEvent } from 'react';
 import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, RowContext, RowId } from '../types.js';
 import type { DataColumn, GridValue } from '../gridModel.js';
+import type { EditOptions } from '../engine/edit.js';
 import type { ModuleDependencies } from './registry.js';
 
 /** Same column vocabulary as DataGrid; renderCell defaults to getValue. */
-export interface ModularGridColumn<T, P = undefined> extends Omit<VirtualColumn<T, P>, 'renderCell'>, DataColumn<T> {
+export interface ModularGridColumn<T, P = undefined> extends Omit<VirtualColumn<T, P>, 'renderCell'>, DataColumn<T>, EditOptions<T> {
+    /** Immutable writer used only when EditingModule is installed. */
+    setValue?: (row: T, value: GridValue) => T;
     label?: string;
     formatValue?: (value: GridValue) => ReactNode;
     renderCell?: VirtualColumn<T, P>['renderCell'];
@@ -53,7 +56,10 @@ export interface PresentedCells<T> {
 export interface ModuleContext<T, P = undefined> extends ModuleState {
     rows: readonly T[];
     getModuleState<S>(id: string, fallback:S): S;
+    /** Unfiltered observations after row transforms. */
     sourceRows: readonly T[];
+    /** Raw input supplied by the host. */
+    inputRows: readonly T[];
     /** Original definitions before layout and UI decoration. */
     sourceColumns: readonly ResolvedGridColumn<T, P>[];
     hasModule(id: string): boolean;
@@ -82,6 +88,7 @@ export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P
 export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly buildRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>) => GridPresentation<T,P> | undefined;
     readonly summaryCellProps?: (id:string,columnId:string,context:InteractionContext<T,P>) => HTMLAttributes<HTMLTableCellElement> | undefined;
+    readonly transformRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly sortRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly layoutColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
@@ -99,6 +106,7 @@ export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly rowProps?: (row: RowContext<T, P>, context: InteractionContext<T, P>) => HTMLAttributes<HTMLTableRowElement>;
     readonly focusable?: boolean;
     readonly onKeyDown?: (event: KeyboardEvent<HTMLDivElement>, context: InteractionContext<T, P>) => void;
+    readonly onPaste?: (event: ClipboardEvent<HTMLDivElement>, context: InteractionContext<T, P>) => void;
     readonly onCopy?: (event: ClipboardEvent<HTMLDivElement>, context: InteractionContext<T, P>) => void;
     readonly renderInteraction?: (context: InteractionContext<T, P>) => ReactNode;
     readonly renderInteractionStatus?: (context: InteractionContext<T, P>) => ReactNode;

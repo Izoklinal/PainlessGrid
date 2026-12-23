@@ -70,3 +70,7 @@
 от исходных объектов; общий движок группировки/агрегации используется также Full DataGrid.
 
 Явные зависимости модулей и минимальный SettingsHostModule: [ADR 0009](adr/0009-module-dependencies.md), [API](modular-dependencies.md).
+
+EditingModule использует общий движок edit и чистый адаптер immutable setters.
+Фаза transformRows предшествует фильтрам; сырой пропс доступен как inputRows,
+sourceRows после трансформации включает принятые изменения. См. [API](modular-editing.md).

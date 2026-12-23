@@ -1,0 +1,66 @@
+import {test,expect} from '@playwright/test';
+
+test('standalone editing: double click, F2, validation, undo redo, atomic paste and independent grids',async({page})=>{
+    await page.goto('/?mini');
+    await page.getByLabel('Строки Mini').selectOption('10');
+    await page.getByRole('checkbox',{name:'Mini',exact:true}).uncheck();
+    await page.getByLabel('Редактирование',{exact:true}).check();
+    const grid=page.locator('.pg').first(),other=page.locator('.pg').nth(1);
+    const cell=(r:number,c:number)=>grid.locator(`[data-pg-row="${r}"][data-pg-col="${c}"]`);
+    const field=grid.getByRole('textbox',{name:'Редактировать значение'});
+    await cell(0,0).dblclick();
+    await expect(field).toHaveCount(0);
+    await cell(0,2).dblclick();
+    await field.fill('-12');await field.press('Enter');
+    await expect(grid.getByRole('status')).toContainText('Цена должна быть неотрицательной');
+    await expect(field).toBeVisible();
+    await field.fill('12');await field.press('Enter');
+    await expect(cell(0,2)).toHaveText('12');
+    await page.keyboard.press('Control+z');
+    await expect(cell(0,2)).toHaveText('0');
+    await page.keyboard.press('Control+y');
+    await expect(cell(0,2)).toHaveText('12');
+    await cell(1,2).click();await page.keyboard.press('F2');
+    await field.fill('89');await field.press('Escape');
+    await expect(cell(1,2)).toHaveText('17');
+    const paste=(text:string)=>grid.locator('.vt').evaluate((el,text)=>{
+        const dt=new DataTransfer();dt.setData('text/plain',text);el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
+    },text);
+    await cell(0,1).click();await paste('New\t25\nOther\t-1');
+    await expect(cell(0,1)).toHaveText('Alpha');
+    await expect(cell(0,2)).toHaveText('12');
+    await paste('New\t25\nOther\t30');
+    await expect(cell(0,1)).toHaveText('New');await expect(cell(1,2)).toHaveText('30');
+    await expect(other.locator('[data-pg-row="0"][data-pg-col="2"]')).toHaveText('0');
+    await page.getByLabel('Строки Mini').selectOption('1000');
+    await expect(cell(0,2)).toHaveText('0');
+    await expect(grid.getByRole('button',{name:'Отменить',exact:true})).toHaveCount(0);
+});
+
+test('editing updates filtered and grouped analytics, rejects summary edits and fills selected rows',async({page})=>{
+    await page.goto('/?mini');
+    await page.getByLabel('Строки Mini').selectOption('10');
+    for(const label of ['Редактирование','Диапазон','Клавиатура','Итоги и группировка'])await page.getByLabel(label,{exact:true}).check();
+    const grid=page.locator('.pg').first();
+    await grid.getByRole('button',{name:'Настройки',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Настройки таблицы'});
+    await dialog.getByRole('tab',{name:'Итоги и группировка'}).click();
+    await dialog.getByLabel('Строка итогов',{exact:true}).check();
+    await dialog.getByLabel('Итоги групп',{exact:true}).check();
+    await dialog.getByLabel('Добавить группировку').selectOption('brand');
+    await dialog.getByRole('button',{name:'Готово'}).click();
+    const overall=grid.locator('.vt__summary-row [data-dg-column-id=price]');
+    await expect(overall).toHaveText('456');
+    await overall.click();await page.keyboard.press('F2');
+    await expect(grid.getByRole('textbox',{name:'Редактировать значение'})).toHaveCount(0);
+    const first=grid.locator('.vt__row [data-pg-col="2"]').first();
+    await first.dblclick();
+    const edit=grid.getByRole('textbox',{name:'Редактировать значение'});
+    await edit.fill('10');await edit.press('Enter');
+    await expect(overall).toHaveText('466');
+    await first.click();await page.keyboard.press('Shift+ArrowDown');await page.keyboard.press('Control+d');
+    await expect(overall).toHaveText('442');
+    await page.keyboard.press('Control+z');await expect(overall).toHaveText('466');
+    await grid.getByRole('textbox',{name:'Фильтр: Бренд'}).fill('Alpha');
+    await expect(overall).toHaveText('247');
+});

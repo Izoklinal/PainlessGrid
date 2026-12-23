@@ -1,0 +1,5 @@
+@import '../modular/cells.css';
+.pg .pg__edit-input { box-sizing:border-box; width:100%; min-width:0; height:100%; padding:2px 6px; border:1px solid var(--vt-resolved-accent,#2563eb); border-radius:3px; background:var(--vt-resolved-surface,white); color:inherit; font:inherit; outline:none; }
+.pg .pg__edit-action { border:1px solid var(--vt-resolved-border,#cbd5e1); border-radius:4px; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:2px 6px; }
+.pg .pg__edit-action:disabled { opacity:.5; cursor:default; }
+.pg .pg__edit-notice { white-space:normal; }

@@ -31,12 +31,12 @@ export function Grid<T, P = undefined>({
     })), [columns]);
 
     const view = useMemo(() => {
-        let viewRows = rows;
+        let viewRows = rows, sourceRows = rows;
         let viewColumns: readonly ResolvedGridColumn<T, P>[] = baseColumns;
         const resizeOwner = resolved.find(m => m.resizeColumn);
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
-                rows: viewRows, sourceRows: rows, sourceColumns: baseColumns, columns: viewColumns, getRowId,
+                rows: viewRows, sourceRows, inputRows: rows, sourceColumns: baseColumns, columns: viewColumns, getRowId,
                 getModuleState: <S,>(id:string,fallback:S):S => resolved.some(m=>m.id===id) && states.has(id) ? states.get(id) as S : fallback,
                 hasModule: id => resolved.some(m => m.id === id),
                 ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
@@ -51,6 +51,8 @@ export function Grid<T, P = undefined>({
                 },
             };
         }
+        for (const module of resolved) if (module.transformRows) viewRows = module.transformRows(context(module));
+        sourceRows = viewRows;
         for (const module of resolved) if (module.filterRows) viewRows = module.filterRows(context(module));
         for (const module of resolved) if (module.sortRows) viewRows = module.sortRows(context(module));
         for (const module of resolved) if (module.layoutColumns) viewColumns = module.layoutColumns(context(module));
@@ -58,7 +60,7 @@ export function Grid<T, P = undefined>({
         return { rows: viewRows, columns: viewColumns, context };
     }, [rows, baseColumns, resolved, states, getRowId]);
 
-    const interactive = resolved.some(m => m.decorateInteractionColumns || m.rowProps || m.onKeyDown || m.onCopy || m.renderInteraction || m.renderInteractionStatus || m.renderInteractionToolbar);
+    const interactive = resolved.some(m => m.decorateInteractionColumns || m.rowProps || m.onKeyDown || m.onCopy || m.onPaste || m.renderInteraction || m.renderInteractionStatus || m.renderInteractionToolbar);
     const rowIndex = useMemo(() => {
         const index = new Map<RowId, number>();
         if (interactive) view.rows.forEach((row, i) => index.set(getRowId(row), i));
@@ -144,6 +146,10 @@ export function Grid<T, P = undefined>({
                 onKeyDown: event => {
                     containerProps?.onKeyDown?.(event);
                     for (const m of resolved) if (!event.defaultPrevented) m.onKeyDown?.(event, interactionContext(m));
+                },
+                onPaste: event => {
+                    containerProps?.onPaste?.(event);
+                    for (const m of resolved) if (!event.defaultPrevented) m.onPaste?.(event, interactionContext(m));
                 },
                 onCopy: event => {
                     containerProps?.onCopy?.(event);

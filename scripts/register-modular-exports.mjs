@@ -11,6 +11,7 @@ const paths = {
     'advanced-filtering': 'modules/advanced-filtering',
     formatting: 'modules/formatting',
     analytics: 'modules/analytics',
+    editing: 'modules/editing',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -110,3 +111,9 @@ const dependencyChangelog=await readFile(changelogPath,'utf8');
 if(!dependencyChangelog.includes(dependencyItem))await writeFile(changelogPath,dependencyChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+dependencyItem+'\n'));
 const dependencyReadme=await readFile(readmePath,'utf8');
 if(!dependencyReadme.includes('### Зависимости модулей'))await writeFile(readmePath,dependencyReadme.trimEnd()+'\n\n### Зависимости модулей\n\nМодули явно объявляют обязательные, альтернативные, опциональные зависимости и UI-хосты. См. [зависимости и headless](docs/modular-dependencies.md).\n');
+
+const editingItem='- Модульный Grid: EditingModule — отдельное редактирование ячеек, валидация, атомарная вставка, заполнение, undo/redo и пересчёт аналитики.';
+const editingChangelog=await readFile(changelogPath,'utf8');
+if(!editingChangelog.includes(editingItem))await writeFile(changelogPath,editingChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+editingItem+'\n'));
+const editingReadme=await readFile(readmePath,'utf8');
+if(!editingReadme.includes('### Редактирование ячеек'))await writeFile(readmePath,editingReadme.trimEnd()+'\n\n### Редактирование ячеек\n\nПодключайте /editing и /editing.css. Локальные транзакции, валидация, массовая вставка и undo/redo без обязательных модулей. См. [руководство](docs/modular-editing.md).\n');

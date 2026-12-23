@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Модульный Grid: EditingModule — отдельное редактирование ячеек, валидация, атомарная вставка, заполнение, undo/redo и пересчёт аналитики.
+
 - Модульный Grid: requiresAny/optional/conflicts/requiresUI/headless, публичный resolveModules и минимальный SettingsHostModule; проверка доступности управления Analytics/Formatting.
 
 - Модульный Grid: AnalyticsModule — общие и групповые итоги, группировка, сортировка по агрегатам, выбор и копирование итогов; кнопка настроек всегда доступна по умолчанию.

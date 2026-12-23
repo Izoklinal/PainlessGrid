@@ -154,6 +154,14 @@
     "./analytics.css": {
       "types": "./dist/modules/analytics.css.d.ts",
       "default": "./dist/modules/analytics.css"
+    },
+    "./editing": {
+      "types": "./dist/modules/editing.d.ts",
+      "import": "./dist/modules/editing.js"
+    },
+    "./editing.css": {
+      "types": "./dist/modules/editing.css.d.ts",
+      "default": "./dist/modules/editing.css"
     }
   },
   "sideEffects": [

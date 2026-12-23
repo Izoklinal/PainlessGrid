@@ -39,7 +39,7 @@ export function focusViewport<T, P>(ctx: InteractionContext<T, P>) {
 }
 /** Exactly one contributor handles pointer selection when several modules coexist. */
 export function ownsCells<T, P>(ctx: InteractionContext<T, P>, id: string) {
-    return id === (ctx.hasModule('range-selection') ? 'range-selection' : ctx.hasModule('keyboard') ? 'keyboard' : 'clipboard');
+    return id === (ctx.hasModule('range-selection') ? 'range-selection' : ctx.hasModule('keyboard') ? 'keyboard' : ctx.hasModule('clipboard') ? 'clipboard' : 'editing');
 }
 export function presentedIndex<T,P>(ctx:InteractionContext<T,P>,kind:'data'|'summary',id:import('../types.js').RowId) {
     return ctx.presentedCells ? ctx.presentedCells.index.get(JSON.stringify([kind,id])) : kind==='data'?ctx.rowIndex.get(id):undefined;
