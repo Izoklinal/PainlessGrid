@@ -312,3 +312,7 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Управление колонками
 
 Подключайте /column-layout и /column-layout.css отдельно. Фабрика createColumnLayoutModule({ storageKey }) сохраняет настройки конкретного грида. См. [руководство](docs/modular-column-layout.md).
+
+### Модульные меню и настройки
+
+Подключайте /context-menu, /settings и соответствующие .css отдельно. Модули предоставляют свои команды и вкладки. См. [руководство](docs/modular-surfaces.md).

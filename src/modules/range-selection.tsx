@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { InteractionContext, ResolvedGridColumn } from '../modular/types.js';
+import type { GridMenuTarget, InteractionContext, ResolvedGridColumn } from '../modular/types.js';
 import { bounds, columnSelection, rowSelection, selectionStats } from '../engine/selection.js';
 import { CELL_KEY, EMPTY_CELLS, cellView, decorateCells, focusViewport, setCellRange } from '../modular/cells.js';
 import './range-selection.css';
@@ -66,6 +66,19 @@ function DragController<T, P>({ ctx }: { ctx: InteractionContext<T, P> }) {
 const nf = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 export const RangeSelectionModule = Object.freeze({
     id: 'range-selection', focusable: true,
+    contextMenuItems<T,P>(ctx:InteractionContext<T,P>,target:GridMenuTarget) {
+        const {columns,columnIndex,range}=cellView(ctx);
+        const row=target.kind==='cell'?ctx.rowIndex.get(target.rowId):undefined;
+        const col=target.kind!=='table'&&target.columnId!==undefined?columnIndex.get(target.columnId):undefined;
+        const choose=(next:import('../engine/selection.js').Selection|null)=>{setCellRange(ctx,next);focusViewport(ctx);};
+        return [
+            ...(row===undefined?[]:[{id:'row',group:'Выделение',label:'Выделить всю строку',disabled:!columns.length,run:()=>choose(rowSelection(row,ctx.rows.length,columns.length))}]),
+            ...(col===undefined?[]:[{id:'column',group:'Выделение',label:'Выделить весь столбец',disabled:!ctx.rows.length,run:()=>choose(columnSelection(col,ctx.rows.length,columns.length))}]),
+            {id:'all',group:'Выделение',label:'Выделить все ячейки',disabled:!ctx.rows.length||!columns.length,
+                run:()=>choose(ctx.rows.length&&columns.length?{anchor:{row:0,column:0},focus:{row:ctx.rows.length-1,column:columns.length-1}}:null)},
+            {id:'clear',group:'Выделение',label:'Снять диапазон',disabled:!range,run:()=>choose(null)},
+        ];
+    },
     decorateInteractionColumns<T, P>(columns: readonly ResolvedGridColumn<T, P>[], ctx: InteractionContext<T, P>) {
         return decorateCells(columns, ctx, 'range-selection');
     },

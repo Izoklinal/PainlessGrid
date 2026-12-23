@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Модульный Grid: ContextMenuModule и SettingsModule, контекстные команды и вкладки от подключённых модулей, сохранение параметров таблицы.
+
 - Модульный Grid: ColumnLayoutModule — порядок и перетаскивание колонок, закрепление, видимость, категории, сохранение ширины и конфигурации.
 
 - Модульный Grid: RowSelectionModule, RangeSelectionModule, KeyboardModule, ClipboardModule; отдельное состояние взаимодействий, виртуальное выделение и TSV.

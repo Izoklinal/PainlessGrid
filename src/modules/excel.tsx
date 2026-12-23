@@ -13,16 +13,21 @@ function ExportButton({ download }: { download: () => void }) {
 }
 
 export function createExcelModule(filename = 'table.xlsx') {
-    return Object.freeze({
-        id: 'excel',
-        renderToolbar<T, P>({ rows, columns }: ModuleContext<T, P>) {
+    function download<T,P>({rows,columns}:ModuleContext<T,P>) {
             const visible = columns.filter(c => !c.hidden);
             const ordered = [...visible.filter(c => c.pin === 'left'), ...visible.filter(c => !c.pin), ...visible.filter(c => c.pin === 'right')];
             function* values(): Generator<GridValue[]> {
                 for (const row of rows) yield ordered.map(c => c.getExportValue ? c.getExportValue(row) : c.getValue?.(row));
             }
-            return <ExportButton download={() => downloadXlsx(filename, ordered.map(c => c.label ?? c.id), values())} />;
+            downloadXlsx(filename, ordered.map(c => c.label ?? c.id), values());
+    }
+    return Object.freeze({
+        id:'excel',
+        renderToolbar<T,P>(ctx:ModuleContext<T,P>) {
+            return ctx.hasModule('settings')||ctx.hasModule('context-menu')?null:<ExportButton download={()=>download(ctx)}/>;
         },
+        settingsTabs<T,P>(ctx:ModuleContext<T,P>) {return [{id:'export',label:'Экспорт',render:()=> <ExportButton download={()=>download(ctx)}/>}];},
+        contextMenuItems<T,P>(ctx:ModuleContext<T,P>) {return [{id:'export',group:'Данные',label:'Выгрузить в Excel',run:()=>download(ctx)}];},
     });
 }
 export const ExcelModule = createExcelModule();

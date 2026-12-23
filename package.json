@@ -114,6 +114,22 @@
     "./column-layout.css": {
       "types": "./dist/modules/column-layout.css.d.ts",
       "default": "./dist/modules/column-layout.css"
+    },
+    "./context-menu": {
+      "types": "./dist/modules/context-menu.d.ts",
+      "import": "./dist/modules/context-menu.js"
+    },
+    "./context-menu.css": {
+      "types": "./dist/modules/context-menu.css.d.ts",
+      "default": "./dist/modules/context-menu.css"
+    },
+    "./settings": {
+      "types": "./dist/modules/settings.d.ts",
+      "import": "./dist/modules/settings.js"
+    },
+    "./settings.css": {
+      "types": "./dist/modules/settings.css.d.ts",
+      "default": "./dist/modules/settings.css"
     }
   },
   "sideEffects": [

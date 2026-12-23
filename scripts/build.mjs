@@ -10,7 +10,7 @@ execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'ts
 
 await build({
     entryPoints: [dir + 'index.ts', dir + 'core.ts', dir + 'base.ts',
-        ...['sorting', 'filtering', 'resizing', 'status', 'excel', 'row-selection', 'range-selection', 'clipboard', 'keyboard', 'column-layout'].map(name => dir + 'modules/' + name + '.tsx'),
+        ...['sorting', 'filtering', 'resizing', 'status', 'excel', 'row-selection', 'range-selection', 'clipboard', 'keyboard', 'column-layout', 'context-menu', 'settings'].map(name => dir + 'modules/' + name + '.tsx'),
         dir + 'presets/mini.ts'],
     outbase: dir,
     bundle: true, format: 'esm', splitting: true, outdir: 'dist',

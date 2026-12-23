@@ -16,6 +16,8 @@ const paths = {
     keyboard: 'modules/keyboard',
     'column-layout': 'modules/column-layout',
     clipboard: 'modules/clipboard',
+    'context-menu': 'modules/context-menu',
+    settings: 'modules/settings',
     'presets/mini': 'presets/mini',
 };
 pkg.exports ??= {};
@@ -69,3 +71,10 @@ if (!layoutChangelog.includes(layoutItem)) await writeFile(changelogPath, layout
 const layoutReadme = await readFile(readmePath, 'utf8');
 if (!layoutReadme.includes('### Управление колонками')) await writeFile(readmePath, layoutReadme.trimEnd() + '\n\n### Управление колонками\n\n' +
     'Подключайте /column-layout и /column-layout.css отдельно. Фабрика createColumnLayoutModule({ storageKey }) сохраняет настройки конкретного грида. См. [руководство](docs/modular-column-layout.md).\n');
+
+const surfacesItem = '- Модульный Grid: ContextMenuModule и SettingsModule, контекстные команды и вкладки от подключённых модулей, сохранение параметров таблицы.';
+const surfacesChangelog = await readFile(changelogPath, 'utf8');
+if (!surfacesChangelog.includes(surfacesItem)) await writeFile(changelogPath, surfacesChangelog.replace(/^## Unreleased\s*$/m, '## Unreleased\n\n' + surfacesItem + '\n'));
+const surfacesReadme = await readFile(readmePath, 'utf8');
+if (!surfacesReadme.includes('### Модульные меню и настройки')) await writeFile(readmePath, surfacesReadme.trimEnd() + '\n\n### Модульные меню и настройки\n\n' +
+    'Подключайте /context-menu, /settings и соответствующие .css отдельно. Модули предоставляют свои команды и вкладки. См. [руководство](docs/modular-surfaces.md).\n');

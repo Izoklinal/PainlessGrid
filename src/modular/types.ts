@@ -16,11 +16,35 @@ export interface ModuleState {
     updateState<S>(fallback: S, update: (previous: S) => S): void;
 }
 
+export type GridMenuTarget =
+    | { kind: 'table' }
+    | { kind: 'header'; columnId: string }
+    | { kind: 'cell'; rowId: RowId; columnId?: string };
+
+export interface ModularMenuItem {
+    id: string;
+    label: string;
+    /** Equal group labels are combined into one submenu. */
+    group?: string;
+    disabled?: boolean;
+    checked?: boolean;
+    run: () => void | Promise<void>;
+}
+export interface GridSettingsTab {
+    id: string;
+    label: string;
+    /** Lazy pure callback: return JSX containing components with hooks. */
+    render: () => ReactNode;
+}
+export type GridTableOptions<T, P = undefined> = Pick<VirtualTableProps<T, P>,
+    'rowHeight' | 'stickyHeader' | 'showHeader' | 'showGroups' | 'className'>;
+
 export interface ModuleContext<T, P = undefined> extends ModuleState {
     rows: readonly T[];
     sourceRows: readonly T[];
     /** Original definitions before layout and UI decoration. */
     sourceColumns: readonly ResolvedGridColumn<T, P>[];
+    hasModule(id: string): boolean;
     resizeColumn?: (id: string, width: number) => void;
     columns: readonly ResolvedGridColumn<T, P>[];
     getRowId: VirtualTableProps<T, P>['getRowId'];
@@ -30,7 +54,9 @@ export interface ModuleContext<T, P = undefined> extends ModuleState {
  * namespaced by cooperating modules, never global across Grid instances. */
 export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P> {
     readonly rowIndex: ReadonlyMap<RowId, number>;
-    hasModule(id: string): boolean;
+    getMenuItems(target: GridMenuTarget): readonly ModularMenuItem[];
+    getSettingsTabs(): readonly GridSettingsTab[];
+    readonly tableOptions: GridTableOptions<T,P>;
     getInteractionState<S>(key: string, fallback: S): S;
     updateInteractionState<S>(key: string, fallback: S, update: (previous: S) => S): void;
     getTable(): VirtualTableHandle | null;
@@ -48,6 +74,10 @@ export interface GridModule<T, P = undefined> {
     readonly resizeColumn?: (context: ModuleContext<T, P>, id: string, width: number) => void;
     readonly decorateColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
     readonly showFilters?: boolean;
+    readonly contextMenuItems?: (context: InteractionContext<T,P>, target: GridMenuTarget) => readonly ModularMenuItem[];
+    readonly settingsTabs?: (context: InteractionContext<T,P>) => readonly GridSettingsTab[];
+    readonly configureTable?: (context: InteractionContext<T,P>) => Partial<GridTableOptions<T,P>>;
+    readonly renderInteractionToolbar?: (context: InteractionContext<T,P>) => ReactNode;
     readonly renderToolbar?: (context: ModuleContext<T, P>) => ReactNode;
     /** Final UI phase: must not change the logical data columns or query rows.
      * Synthetic presentation columns may be inserted (e.g. row checkboxes). */

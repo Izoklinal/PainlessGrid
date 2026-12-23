@@ -20,19 +20,28 @@ type Change = (next: ColumnLayoutState) => void;
 
 function ColumnPanel<T, P>({ ctx, state, change }: { ctx: ModuleContext<T,P>; state: ColumnLayoutState; change: Change }) {
     const [open, setOpen] = useState(false);
-    const [search, setSearch] = useState('');
     const host = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
-    const searchRef = useRef<HTMLInputElement>(null);
     useEffect(() => {
         if (!open) return;
-        searchRef.current?.focus();
+        host.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
         const outside = (e: PointerEvent) => { if (!host.current?.contains(e.target as Node)) setOpen(false); };
         const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); trigger.current?.focus(); } };
         document.addEventListener('pointerdown', outside);
         document.addEventListener('keydown', key);
         return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key); };
     }, [open]);
+    return <div className="pg__columns-host" ref={host}>
+        <button ref={trigger} type="button" className="pg__columns-trigger" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(v => !v)}>Колонки</button>
+        {open && <div className="pg__columns-panel" role="dialog" aria-label="Управление колонками">
+            <div className="pg__columns-heading"><strong>Колонки</strong><span>{ctx.columns.filter(c=>!c.hidden).length} из {ctx.columns.length}</span><button type="button" aria-label="Закрыть колонки" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
+            <ColumnPanelContent ctx={ctx} state={state} change={change}/>
+        </div>}
+    </div>;
+}
+
+function ColumnPanelContent<T,P>({ctx,state,change}:{ctx:ModuleContext<T,P>;state:ColumnLayoutState;change:Change}) {
+    const [search,setSearch]=useState('');
     const all = ctx.columns;
     const visible = all.filter(c => !c.hidden).length;
     const categoryOf = (c: typeof all[number]) => c.category || c.group || 'Без категории';
@@ -56,11 +65,8 @@ function ColumnPanel<T, P>({ ctx, state, change }: { ctx: ModuleContext<T,P>; st
         const target = all[index + delta];
         if (target) change(moveLayoutColumn(ctx.sourceColumns, state, id, target.id, delta > 0));
     };
-    return <div className="pg__columns-host" ref={host}>
-        <button ref={trigger} type="button" className="pg__columns-trigger" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(v => !v)}>Колонки</button>
-        {open && <div className="pg__columns-panel" role="dialog" aria-label="Управление колонками">
-            <div className="pg__columns-heading"><strong>Колонки</strong><span>{visible} из {all.length}</span><button type="button" aria-label="Закрыть колонки" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
-            <input ref={searchRef} type="search" aria-label="Поиск колонок" placeholder="Поиск по названию или категории" value={search} onChange={e => setSearch(e.target.value)} />
+    return <div className="pg__columns-content">
+            <input type="search" aria-label="Поиск колонок" placeholder="Поиск по названию или категории" value={search} onChange={e => setSearch(e.target.value)} />
             <div className="pg__columns-actions">
                 <button type="button" onClick={() => setVisibility(all.map(c => c.id), false)}>Показать все</button>
                 <button type="button" onClick={() => change(emptyColumnLayout)}>Сбросить колонки</button>
@@ -85,7 +91,6 @@ function ColumnPanel<T, P>({ ctx, state, change }: { ctx: ModuleContext<T,P>; st
             </section>)}
             {groups.size === 0 && <div className="pg__columns-empty">Колонки не найдены</div>}
             </div>
-        </div>}
     </div>;
 }
 
@@ -243,7 +248,21 @@ export function createColumnLayoutModule(options: ColumnLayoutOptions = {}) {
                 cellProps: (cell: import('../types.js').CellContext<T,P>) => ({ ...c.cellProps?.(cell), 'data-dg-column-id': c.id }),
             }));
         },
-        renderToolbar<T,P>(ctx: ModuleContext<T,P>) { return <ColumnPanel ctx={ctx} state={read(ctx)} change={next => change(ctx,next)} />; },
+        renderToolbar<T,P>(ctx: ModuleContext<T,P>) { return ctx.hasModule('settings') ? null : <ColumnPanel ctx={ctx} state={read(ctx)} change={next => change(ctx,next)} />; },
+        settingsTabs<T,P>(ctx: InteractionContext<T,P>) {return [{id:'columns',label:'Колонки',render:()=> <ColumnPanelContent ctx={ctx} state={read(ctx)} change={next=>change(ctx,next)}/>}];},
+        contextMenuItems<T,P>(ctx:InteractionContext<T,P>, target:import('../modular/types.js').GridMenuTarget) {
+            const col=target.kind==='table'?undefined:ctx.columns.find(c=>c.id===target.columnId);
+            const patch=(p:Omit<ColumnLayoutOverride,'id'>)=>{if(col)change(ctx,patchColumnLayout(read(ctx),[col.id],p));};
+            return [
+                ...(col ? [
+                    {id:'hide',group:'Колонки',label:'Скрыть столбец',disabled:col.hideable===false||ctx.columns.filter(c=>!c.hidden).length<=1,run:()=>patch({hidden:true})},
+                    {id:'pin-left',group:'Колонки',label:'Закрепить слева',checked:col.pin==='left',run:()=>patch({pin:col.pin==='left'?null:'left'})},
+                    {id:'pin-right',group:'Колонки',label:'Закрепить справа',checked:col.pin==='right',run:()=>patch({pin:col.pin==='right'?null:'right'})},
+                ] : []),
+                {id:'show-all',group:'Колонки',label:'Показать все столбцы',run:()=>change(ctx,patchColumnLayout(read(ctx),ctx.columns.filter(c=>c.hideable!==false).map(c=>c.id),{hidden:false}))},
+                {id:'reset',group:'Колонки',label:'Сбросить колонки',run:()=>change(ctx,emptyColumnLayout)},
+            ];
+        },
         renderInteraction<T,P>(ctx: InteractionContext<T,P>) { return <DragController ctx={ctx} state={read(ctx)} change={next => change(ctx,next)} />; },
     });
 }

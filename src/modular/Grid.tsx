@@ -2,6 +2,7 @@ import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { VirtualTable } from '../VirtualTable.js';
 import { valueText } from '../engine/values.js';
+import { collectContributions } from './contributions.js';
 import { resolveModules } from './registry.js';
 import type { GridModule, GridProps, InteractionContext, ModuleContext, ResolvedGridColumn } from './types.js';
 import type { VirtualTableHandle, RowId, RowContext, VirtualTableProps } from '../types.js';
@@ -36,6 +37,7 @@ export function Grid<T, P = undefined>({
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
                 rows: viewRows, sourceRows: rows, sourceColumns: baseColumns, columns: viewColumns, getRowId,
+                hasModule: id => resolved.some(m => m.id === id),
                 ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
                 getState: <S,>(fallback: S): S => states.has(module.id) ? states.get(module.id) as S : fallback,
                 updateState: <S,>(fallback: S, update: (previous: S) => S) => {
@@ -55,15 +57,19 @@ export function Grid<T, P = undefined>({
         return { rows: viewRows, columns: viewColumns, context };
     }, [rows, baseColumns, resolved, states, getRowId]);
 
-    const interactive = resolved.some(m => m.decorateInteractionColumns || m.rowProps || m.onKeyDown || m.onCopy || m.renderInteraction || m.renderInteractionStatus);
+    const interactive = resolved.some(m => m.decorateInteractionColumns || m.rowProps || m.onKeyDown || m.onCopy || m.renderInteraction || m.renderInteractionStatus || m.renderInteractionToolbar);
     const rowIndex = useMemo(() => {
         const index = new Map<RowId, number>();
         if (interactive) view.rows.forEach((row, i) => index.set(getRowId(row), i));
         return index;
     }, [interactive, view.rows, getRowId]);
+    const collect = <V extends { id: string },>(provider: (module: GridModule<T,P>) => readonly V[] | undefined): V[] =>
+        collectContributions(resolved,provider);
     const interactionContext = (module: GridModule<T, P>): InteractionContext<T, P> => ({
         ...view.context(module), rowIndex,
-        hasModule: id => resolved.some(m => m.id === id),
+        getMenuItems: target => collect(m => m.contextMenuItems?.(interactionContext(m), target)),
+        getSettingsTabs: () => collect(m => m.settingsTabs?.(interactionContext(m))),
+        tableOptions: tableProps,
         getTable: () => table.current, setColumnPreview,
         getInteractionState: <S,>(key: string, fallback: S): S => interaction.has(key) ? interaction.get(key) as S : fallback,
         updateInteractionState: <S,>(key: string, fallback: S, update: (previous: S) => S) => {
@@ -86,17 +92,25 @@ export function Grid<T, P = undefined>({
         }
         return props;
     } : getRowProps;
-    const toolbar = useMemo(() => resolved.filter(module => module.renderToolbar).map(module =>
-        <Fragment key={module.id}>{module.renderToolbar!(view.context(module))}</Fragment>), [resolved, view]);
+    const toolbar = useMemo(() => resolved.flatMap(module => {
+        const node = module.renderToolbar?.(view.context(module));
+        return node == null || node === false ? [] : [<Fragment key={module.id}>{node}</Fragment>];
+    }), [resolved, view]);
+    const interactionToolbar = resolved.flatMap(module => {
+        const node = module.renderInteractionToolbar?.(interactionContext(module));
+        return node == null || node === false ? [] : [<Fragment key={module.id}>{node}</Fragment>];
+    });
+    let configured = tableProps;
+    for (const module of resolved) if (module.configureTable) configured = { ...configured, ...module.configureTable(interactionContext(module)) };
     const staticStatus = useMemo(() => new Map(resolved.filter(module => module.renderStatus).map(module =>
         [module.id, module.renderStatus!(view.context(module))])), [resolved, view]);
     const status = resolved.filter(module => module.renderStatus || module.renderInteractionStatus);
     const focusable = resolved.some(m => m.focusable);
     return <div className={['pg', gridClassName].filter(Boolean).join(' ')}>
-        {toolbar.length > 0 && <div className="pg__toolbar">
-            {toolbar}
+        {(toolbar.length > 0 || interactionToolbar.length > 0) && <div className="pg__toolbar">
+            {toolbar}{interactionToolbar}
         </div>}
-        <VirtualTable {...tableProps} rows={view.rows} columns={display} getRowId={getRowId}
+        <VirtualTable {...configured} rows={view.rows} columns={display} getRowId={getRowId}
             {...(rowProps ? { getRowProps: rowProps } : {})} apiRef={bindTable}
             columnPreview={preview}
             containerProps={!interactive ? containerProps ?? {} : {
@@ -111,7 +125,7 @@ export function Grid<T, P = undefined>({
                     for (const m of resolved) if (!event.defaultPrevented) m.onCopy?.(event, interactionContext(m));
                 },
             }}
-            rowHeight={tableProps.rowHeight ?? 32}
+            rowHeight={configured.rowHeight ?? 32}
             showFilters={resolved.some(module => module.showFilters)} />
         {resolved.map(module => module.renderInteraction && <Fragment key={module.id}>{module.renderInteraction(interactionContext(module))}</Fragment>)}
         {status.length > 0 && <div className="pg__status" role="status">

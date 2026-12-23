@@ -37,6 +37,8 @@ try {
         assert.equal(typeof Grid, 'function');
         assert.deepEqual(MiniModules.map(m=>m.id), ['sorting','filtering','resizing','status']);
         assert.equal(ExcelModule.id, 'excel');
+        assert.equal((await import('${pkg.name}/context-menu')).ContextMenuModule.id,'context-menu');
+        assert.equal((await import('${pkg.name}/settings')).SettingsModule.id,'settings');
         const layout = await import('${pkg.name}/column-layout');
         assert.equal(layout.ColumnLayoutModule.id, 'column-layout');
         const col={id:'a',header:'A',width:100,renderCell:()=>0};
@@ -77,6 +79,10 @@ try {
         import '${pkg.name}/clipboard.css';
         import { ColumnLayoutModule, createColumnLayoutModule } from '${pkg.name}/column-layout';
         import '${pkg.name}/column-layout.css';
+        import { ContextMenuModule } from '${pkg.name}/context-menu';
+        import { SettingsModule, createSettingsModule } from '${pkg.name}/settings';
+        import '${pkg.name}/context-menu.css';
+        import '${pkg.name}/settings.css';
         type Row={ id:string; price:number };
         const columns: GridColumn<Row>[] = [
             {id:'price',header:'Цена',width:120,getValue:r=>r.price,renderCell:({row})=>row.price,aggregate:'avg'}
@@ -84,7 +90,7 @@ try {
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
         const controlled=createRowSelectionModule({selectedIds:new Set(["a"]),onSelectedIdsChange: ids=>console.log(ids.size)});
-        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
+        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
     `);
     execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'--strict','--noEmit','--target','ES2022','--module','NodeNext','--jsx','react-jsx','--noUncheckedSideEffectImports','--exactOptionalPropertyTypes',file],{stdio:'inherit'});
     const browser=await build({entryPoints:[file],outdir:consumer,bundle:true,write:false,jsx:'automatic'});
@@ -125,6 +131,9 @@ try {
         ['layout-only', `import {Grid} from "${pkg.name}/base"; import {ColumnLayoutModule} from "${pkg.name}/column-layout";`, '[Grid,ColumnLayoutModule]', ['base.css','column-layout.css']],
         ['mini+layout', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ColumnLayoutModule} from "${pkg.name}/column-layout";`, '[Grid,MiniModules,ColumnLayoutModule]', ['base.css','presets/mini.css','column-layout.css']],
         ['row-only', `import {Grid} from "${pkg.name}/base"; import {RowSelectionModule} from "${pkg.name}/row-selection";`, '[Grid,RowSelectionModule]', ['base.css','row-selection.css']],
+        ['menu-only', `import {Grid} from "${pkg.name}/base"; import {ContextMenuModule} from "${pkg.name}/context-menu";`, '[Grid,ContextMenuModule]', ['base.css','context-menu.css']],
+        ['settings-only', `import {Grid} from "${pkg.name}/base"; import {SettingsModule} from "${pkg.name}/settings";`, '[Grid,SettingsModule]', ['base.css','settings.css']],
+        ['mini+surfaces', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {ContextMenuModule} from "${pkg.name}/context-menu"; import {SettingsModule} from "${pkg.name}/settings";`, '[Grid,MiniModules,ContextMenuModule,SettingsModule]', ['base.css','presets/mini.css','context-menu.css','settings.css']],
         ['full', `import {DataGrid} from "${pkg.name}";`, 'DataGrid', ['style.css']],
     ];
     const sizes = [];
@@ -144,8 +153,10 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), name === 'mini+excel');
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+interaction' || name === 'mini+layout' ? 18000 : name === 'mini+excel' || name === 'layout-only' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
         }
+        if (!['menu-only','mini+surfaces','full'].includes(name)) assert.ok(!js.text.includes('pg__context-menu')&&!css.text.includes('.pg__context-menu'),name+': menu leaked');
+        if (!['settings-only','mini+surfaces','full'].includes(name)) assert.ok(!js.text.includes('pg__settings-dialog')&&!css.text.includes('.pg__settings-dialog'),name+': settings leaked');
         if (name !== 'mini+layout' && name !== 'layout-only' && name !== 'full') assert.ok(!js.text.includes('pg__columns-panel') && !css.text.includes('.pg__columns-panel'), name+': column layout UI leaked');
         if (['base','sorting','mini','mini+excel','row-only','mini+layout','layout-only'].includes(name)) {
             assert.ok(!js.text.includes('pg__cell-selected') && !css.text.includes('.pg__cell-selected'), name + ': range UI leaked');

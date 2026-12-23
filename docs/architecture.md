@@ -57,3 +57,5 @@
 Модульный Grid отделяет query state от namespaces взаимодействия, чтобы при выделении не повторять обработку всего набора данных. Подробнее: [ADR 0003](adr/0003-interaction-state.md).
 
 Логическая фаза layoutColumns и временный drag preview описаны в [ADR 0004](adr/0004-modular-column-layout.md).
+
+Дескрипторные меню и вкладки без зависимостей между UI-хостами и функциями: [ADR 0005](adr/0005-modular-surfaces.md), [API](modular-surfaces.md).

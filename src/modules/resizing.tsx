@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { ModuleContext, ResolvedGridColumn } from '../modular/types.js';
+import type { GridMenuTarget, ModuleContext, ResolvedGridColumn } from '../modular/types.js';
 import './resizing.css';
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
@@ -45,6 +45,21 @@ function ResizeHandle({ label, width, commit }: { label: string; width: number; 
 
 export const ResizingModule = Object.freeze({
     id: 'resizing',
+    contextMenuItems<T,P>(ctx:ModuleContext<T,P>,target:GridMenuTarget) {
+        const column=target.kind==='header'?ctx.columns.find(c=>c.id===target.columnId&&c.resizable!==false):undefined;
+        if(!column)return [];
+        const resize=(delta:number)=>{
+            const width=clamp(column.width+delta);
+            if(ctx.resizeColumn)ctx.resizeColumn(column.id,width);
+            else ctx.updateState(EMPTY,previous=>new Map(previous).set(column.id,width));
+        };
+        return [
+            {id:'wider',group:'Колонки',label:'Увеличить ширину (+20 px)',disabled:column.width>=1200,run:()=>resize(20)},
+            {id:'narrower',group:'Колонки',label:'Уменьшить ширину (−20 px)',disabled:column.width<=48,run:()=>resize(-20)},
+            ...(!ctx.resizeColumn?[{id:'reset',group:'Колонки',label:'Сбросить ширину',disabled:!ctx.getState(EMPTY).has(column.id),
+                run:()=>ctx.updateState(EMPTY,previous=>{const next=new Map(previous);next.delete(column.id);return next;})}]:[]),
+        ];
+    },
     decorateColumns<T, P>(ctx: ModuleContext<T, P>): readonly ResolvedGridColumn<T, P>[] {
         const widths = ctx.resizeColumn ? EMPTY : ctx.getState(EMPTY);
         return ctx.columns.map(column => {

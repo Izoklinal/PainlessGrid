@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { RowId } from '../types.js';
-import type { InteractionContext, ResolvedGridColumn } from '../modular/types.js';
+import type { GridMenuTarget, InteractionContext, ResolvedGridColumn } from '../modular/types.js';
 import { rowIdRange, toggleRowIds } from '../engine/selection.js';
 import './row-selection.css';
 
@@ -46,6 +46,17 @@ export function createRowSelectionModule(options: RowSelectionOptions = {}) {
     };
     return Object.freeze({
         id: 'row-selection',
+        contextMenuItems<T,P>(ctx:InteractionContext<T,P>, target:GridMenuTarget) {
+            const selected=ids(ctx);
+            const id=target.kind==='cell'&&ctx.rowIndex.has(target.rowId)?target.rowId:undefined;
+            return [
+                ...(id===undefined?[]:[{id:'row',group:'Строка',label:'Выбрать строку',checked:selected.has(id),
+                    run:()=>commit(ctx,options.multiple===false?(selected.has(id)?new Set<RowId>():new Set([id])):toggleRowIds(selected,[id],!selected.has(id)),id)}]),
+                ...(options.multiple===false?[]:[{id:'all',group:'Строка',label:'Выбрать все отфильтрованные строки',disabled:!ctx.rows.length,
+                    run:()=>commit(ctx,toggleRowIds(selected,ctx.rows.map(ctx.getRowId),true),null)}]),
+                {id:'clear',group:'Строка',label:'Снять выбор строк',disabled:!selected.size,run:()=>commit(ctx,new Set(),null)},
+            ];
+        },
         decorateInteractionColumns<T, P>(columns: readonly ResolvedGridColumn<T, P>[], ctx: InteractionContext<T, P>): readonly ResolvedGridColumn<T, P>[] {
             if (columns.some(c => c.id === COLUMN_ID)) throw new Error('PainlessGrid: reserved column ID ' + COLUMN_ID);
             const selected = ids(ctx), anchor = read(ctx).anchor;

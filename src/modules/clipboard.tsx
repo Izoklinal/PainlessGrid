@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ClipboardEvent } from 'react';
-import type { InteractionContext, ResolvedGridColumn } from '../modular/types.js';
+import type { GridMenuTarget, InteractionContext, ResolvedGridColumn } from '../modular/types.js';
 import { bounds, selectionTsv, tsvValue } from '../engine/selection.js';
 import { cellView, decorateCells, interactiveTarget } from '../modular/cells.js';
 import './clipboard.css';
@@ -39,6 +39,17 @@ function CopyActions<T, P>({ ctx }: { ctx: InteractionContext<T, P> }) {
 export function createClipboardModule({ includeHeaders = false }: { includeHeaders?: boolean } = {}) {
     return Object.freeze({
         id: 'clipboard', focusable: true,
+        contextMenuItems<T,P>(ctx:InteractionContext<T,P>,target:GridMenuTarget) {
+            const {columns,columnIndex,range}=cellView(ctx);
+            const row=target.kind==='cell'?ctx.rowIndex.get(target.rowId):undefined;
+            const col=target.kind==='cell'&&target.columnId!==undefined?columnIndex.get(target.columnId):undefined;
+            const point=row!==undefined&&col!==undefined?{row,column:col}:null;
+            return [
+                ...(point?[{id:'cell',group:'Копирование',label:'Копировать ячейку',run:()=>write(selectionTsv(ctx.rows,columns,{anchor:point,focus:point}))}]:[]),
+                {id:'range',group:'Копирование',label:'Копировать диапазон',disabled:!range,run:()=>write(text(ctx,false)??'')},
+                {id:'headers',group:'Копирование',label:'Копировать с заголовками',disabled:!range,run:()=>write(text(ctx,true)??'')},
+            ];
+        },
         decorateInteractionColumns<T, P>(columns: readonly ResolvedGridColumn<T, P>[], ctx: InteractionContext<T, P>) {
             return decorateCells(columns, ctx, 'clipboard');
         },
