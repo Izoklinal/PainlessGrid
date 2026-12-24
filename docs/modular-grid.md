@@ -172,3 +172,16 @@ npm run verify пакует и устанавливает библиотеку �
 Отдельный /formulas и /formulas.css. FormulaModule и useFormulaModule поддерживают
 личные/общие вычисляемые колонки, формулы итогов и динамические схемы.
 [Документация](modular-formulas.md).
+
+### Сводная таблица
+
+Отдельный /pivot и /pivot.css: PivotModule, createPivotModule, сохранение
+конфигурации, сортировка результатов, вычисляемые колонки, независимые итоги
+и экспорт XLSX. Требуется SettingsHostModule или SettingsModule.
+[Документация](modular-pivot.md).
+
+### Графики
+
+Отдельный /charts и /charts.css: ChartModule, createChartModule, графики
+по текущей выборке, диапазону, итогам групп и снимку сводной.
+Требуется SettingsHostModule или SettingsModule. [Документация](modular-charts.md).

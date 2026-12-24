@@ -340,3 +340,11 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Вычисляемые колонки (FormulaModule)
 
 Подключайте /formulas и /formulas.css. Личные и общие схемы, безопасный редактор формул и агрегатные итоги. См. [руководство](docs/modular-formulas.md).
+
+### Сводная таблица (PivotModule)
+
+Подключайте /pivot и /pivot.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-pivot.md).
+
+### Графики (ChartModule)
+
+Подключайте /charts и /charts.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-charts.md).

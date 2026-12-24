@@ -4,8 +4,7 @@ import { DEFAULT, readSettings, type TableSettings } from '../modular/tableSetti
 export type { TableSettings } from '../modular/tableSettings.js';
 import './settings.css';
 
-interface DialogState { open: boolean; tab: string | null }
-const DIALOG = 'pg.settings.dialog', CLOSED: DialogState = {open:false,tab:null};
+import { SETTINGS_DIALOG as DIALOG, CLOSED_SETTINGS as CLOSED } from '../modular/chartBridge.js';
 const TABLE = 'pg.settings.table';
 export interface SettingsHostOptions {
     /** Toolbar trigger is visible by default; false requires a context-menu host. */

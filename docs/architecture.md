@@ -79,3 +79,13 @@ FormulaModule добавляет фазу deriveColumns перед фильтр�
 inputColumns содержит исходные определения, sourceColumns — эффективные
 определения после deriveColumns, до layout. Общие схемы загружаются через
 React-хук; чистый движок не зависит от транспорта. [API](modular-formulas.md).
+
+PivotModule — независимая виртуализированная проекция отфильтрованных строк
+и эффективных колонок, без подмены основного представления. Состояние сводной
+отделено от query pipeline; общий разреженный движок и формулы итогов.
+[ADR 0012](adr/0012-modular-pivot.md), [API](modular-pivot.md).
+
+Модульные графики используют чистый движок `engine/modularChart.ts` с ленивой
+матрицей; собственный UI не связан с legacy SelectionChart. Связь со сводной
+через локальный interaction state, без импорта ChartModule. Подробнее:
+[ADR 0013](adr/0013-modular-charts.md).

@@ -170,6 +170,22 @@
     "./formulas.css": {
       "types": "./dist/modules/formulas.css.d.ts",
       "default": "./dist/modules/formulas.css"
+    },
+    "./pivot": {
+      "types": "./dist/modules/pivot.d.ts",
+      "import": "./dist/modules/pivot.js"
+    },
+    "./pivot.css": {
+      "types": "./dist/modules/pivot.css.d.ts",
+      "default": "./dist/modules/pivot.css"
+    },
+    "./charts": {
+      "types": "./dist/modules/charts.d.ts",
+      "import": "./dist/modules/charts.js"
+    },
+    "./charts.css": {
+      "types": "./dist/modules/charts.css.d.ts",
+      "default": "./dist/modules/charts.css"
     }
   },
   "sideEffects": [

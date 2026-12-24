@@ -1,0 +1,19 @@
+.pg__chart-panel { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.pg__chart-panel h3 { margin:0; }
+.pg__chart-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.pg__chart-fields label { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.pg__chart-fields select { width:100%; min-width:0; }
+.pg__chart-metrics { display:flex; flex-wrap:wrap; gap:8px 16px; max-height:130px; overflow:auto; border:1px solid var(--vt-border,var(--color-border,#aab4bd)); border-radius:6px; padding:8px; }
+.pg__chart-panel label { cursor:pointer; }
+.pg__chart-panel input[type=checkbox] { vertical-align:middle; }
+.pg__chart-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; }
+.pg__chart-tools label { display:flex; align-items:center; gap:5px; }
+.pg__chart-tools input[type=range] { width:100px; }
+.pg__chart-plot { width:100%; height:auto; border-radius:6px; border:1px solid var(--vt-border,var(--color-border,#dce1e8)); display:block; }
+.pg__chart-legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:5px; max-height:180px; overflow:auto; }
+.pg__chart-legend > div { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:5px; border:1px solid var(--vt-border,var(--color-border,#aab4bd)); border-radius:5px; }
+.pg__chart-legend input[type=color] { width:26px; height:26px; padding:1px; border:0; background:transparent; }
+.pg__chart-legend small,.pg__chart-muted { opacity:.75; }
+/* Only the active chart tab earns a larger canvas. Other settings keep their size. */
+.pg__settings-dialog:has(.pg__chart-panel) { width:min(1060px,calc(100vw - 24px)); }
+.pg__settings-dialog:has(.pg__chart-panel) .pg__settings-frame { height:min(790px,calc(100dvh - 26px)); }

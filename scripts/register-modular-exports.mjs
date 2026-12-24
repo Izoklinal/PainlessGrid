@@ -13,6 +13,8 @@ const paths = {
     analytics: 'modules/analytics',
     editing: 'modules/editing',
     formulas: 'modules/formulas',
+    pivot: 'modules/pivot',
+    charts: 'modules/charts',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -124,3 +126,15 @@ const formulasChangelog=await readFile(changelogPath,'utf8');
 if(!formulasChangelog.includes(formulasItem))await writeFile(changelogPath,formulasChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+formulasItem+'\n'));
 const formulasReadme=await readFile(readmePath,'utf8');
 if(!formulasReadme.includes('### Вычисляемые колонки (FormulaModule)'))await writeFile(readmePath,formulasReadme.trimEnd()+'\n\n### Вычисляемые колонки (FormulaModule)\n\nПодключайте /formulas и /formulas.css. Личные и общие схемы, безопасный редактор формул и агрегатные итоги. См. [руководство](docs/modular-formulas.md).\n');
+
+const pivotItem='- Модульный Grid: PivotModule — сводная таблица с формулами итогов, сортировкой, сохранением конфигурации и XLSX.';
+const pivotChangelog=await readFile(changelogPath,'utf8');
+if(!pivotChangelog.includes(pivotItem))await writeFile(changelogPath,pivotChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+pivotItem+'\n'));
+const pivotReadme=await readFile(readmePath,'utf8');
+if(!pivotReadme.includes('### Сводная таблица (PivotModule)'))await writeFile(readmePath,pivotReadme.trimEnd()+'\n\n### Сводная таблица (PivotModule)\n\nПодключайте /pivot и /pivot.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-pivot.md).\n');
+
+const chartItem='- Модульный Grid: ChartModule — графики по выделению, фильтрованным данным, итогам групп и снимку сводной, сравнение рядов, масштаб и SVG.';
+const chartChangelog=await readFile(changelogPath,'utf8');
+if(!chartChangelog.includes(chartItem))await writeFile(changelogPath,chartChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+chartItem+'\n'));
+const chartReadme=await readFile(readmePath,'utf8');
+if(!chartReadme.includes('### Графики (ChartModule)'))await writeFile(readmePath,chartReadme.trimEnd()+'\n\n### Графики (ChartModule)\n\nПодключайте /charts и /charts.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-charts.md).\n');
