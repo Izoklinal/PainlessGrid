@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Модульный Grid: FormulaModule — личные и общие вычисляемые колонки, редактор с подсказками, агрегатные выражения и динамические схемы, интеграция с query pipeline.
+
 - Модульный Grid: EditingModule — отдельное редактирование ячеек, валидация, атомарная вставка, заполнение, undo/redo и пересчёт аналитики.
 
 - Модульный Grid: requiresAny/optional/conflicts/requiresUI/headless, публичный resolveModules и минимальный SettingsHostModule; проверка доступности управления Analytics/Formatting.

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "columns": [
+    {
+      "id": "shared:vat",
+      "label": "Налог",
+      "expression": "[price]*0,2",
+      "totalExpression": "SUM([price])*0,2",
+      "valueType": "number",
+      "category": "Общие формулы",
+      "format": "rubles",
+      "decimals": 2
+    }
+  ]
+}

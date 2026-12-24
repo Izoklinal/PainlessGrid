@@ -74,3 +74,8 @@
 EditingModule использует общий движок edit и чистый адаптер immutable setters.
 Фаза transformRows предшествует фильтрам; сырой пропс доступен как inputRows,
 sourceRows после трансформации включает принятые изменения. См. [API](modular-editing.md).
+
+FormulaModule добавляет фазу deriveColumns перед фильтрацией и сортировкой.
+inputColumns содержит исходные определения, sourceColumns — эффективные
+определения после deriveColumns, до layout. Общие схемы загружаются через
+React-хук; чистый движок не зависит от транспорта. [API](modular-formulas.md).

@@ -12,6 +12,7 @@ const paths = {
     formatting: 'modules/formatting',
     analytics: 'modules/analytics',
     editing: 'modules/editing',
+    formulas: 'modules/formulas',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -117,3 +118,9 @@ const editingChangelog=await readFile(changelogPath,'utf8');
 if(!editingChangelog.includes(editingItem))await writeFile(changelogPath,editingChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+editingItem+'\n'));
 const editingReadme=await readFile(readmePath,'utf8');
 if(!editingReadme.includes('### Редактирование ячеек'))await writeFile(readmePath,editingReadme.trimEnd()+'\n\n### Редактирование ячеек\n\nПодключайте /editing и /editing.css. Локальные транзакции, валидация, массовая вставка и undo/redo без обязательных модулей. См. [руководство](docs/modular-editing.md).\n');
+
+const formulasItem='- Модульный Grid: FormulaModule — личные и общие вычисляемые колонки, редактор с подсказками, агрегатные выражения и динамические схемы, интеграция с query pipeline.';
+const formulasChangelog=await readFile(changelogPath,'utf8');
+if(!formulasChangelog.includes(formulasItem))await writeFile(changelogPath,formulasChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+formulasItem+'\n'));
+const formulasReadme=await readFile(readmePath,'utf8');
+if(!formulasReadme.includes('### Вычисляемые колонки (FormulaModule)'))await writeFile(readmePath,formulasReadme.trimEnd()+'\n\n### Вычисляемые колонки (FormulaModule)\n\nПодключайте /formulas и /formulas.css. Личные и общие схемы, безопасный редактор формул и агрегатные итоги. См. [руководство](docs/modular-formulas.md).\n');

@@ -1,0 +1,28 @@
+.pg__formula-editor { position: relative; }
+.pg__formula-code { position: relative; min-width: 0; border-radius: 6px; background: var(--color-surface,#fff); }
+.pg__formula-panel .pg__formula-code textarea, .pg__formula-code pre {
+    box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 8px;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; letter-spacing: normal;
+    border: 1px solid var(--color-border,#dce1e6); border-radius: 6px; overflow: auto;
+}
+.pg__formula-code pre { position: absolute; inset: 0; pointer-events: none; color: var(--color-text,#1d2730); scrollbar-color: transparent transparent; }
+.pg__formula-panel .pg__formula-code textarea { position: relative; background: transparent; color: transparent; caret-color: var(--color-text,#1d2730); min-height: 78px; }
+.pg__formula-code textarea::placeholder { color: var(--color-text-muted,#697681); }
+.pg__formula-code textarea::selection { color: transparent; background: color-mix(in srgb, var(--color-primary,#2563eb) 30%, transparent); }
+.pg__formula-token--ref { color: var(--color-primary,#2563eb); }
+.pg__formula-token--function { color: light-dark(#864db5,#d5a5ff); }
+.pg__formula-token--number { color: light-dark(#a4530b,#ffbc78); }
+.pg__formula-token--string { color: light-dark(#178248,#92d6a5); }
+.pg__formula-token--operator { color: var(--color-text-muted,#697681); }
+.pg__formula-suggestions { display: grid; gap: 2px; padding: 4px; background: var(--color-surface,#fff); border: 1px solid var(--color-border,#dce1e6); border-radius: 6px; }
+.pg__formula-panel .pg__formula-suggestions button { text-align: left; min-height: 26px; border: 0; }
+.pg__formula-panel .pg__formula-suggestions button.is-active { color: var(--color-primary,#2563eb); background: color-mix(in srgb, var(--color-primary,#2563eb) 12%, var(--color-surface,#fff)); }
+.pg__formula-panel .pg__field{display:grid;gap:6px;min-width:0;}
+.pg__formula-panel .pg__formula-code textarea{resize:vertical;}
+.pg__formula-item{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--color-border,#dce1e6);border-radius:6px;min-width:0;}
+.pg__formula-item>div{display:grid;gap:4px;min-width:0;flex:1}
+.pg__formula-item small{overflow-wrap:anywhere;white-space:normal}
+.pg__formula-item .pg__formula-name{text-align:left;overflow-wrap:anywhere;}
+.pg__formula-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pg__formula-preview{display:grid;gap:6px;padding:8px;border:1px solid var(--color-border,#dce1e6);border-radius:6px;}

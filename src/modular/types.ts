@@ -60,8 +60,10 @@ export interface ModuleContext<T, P = undefined> extends ModuleState {
     sourceRows: readonly T[];
     /** Raw input supplied by the host. */
     inputRows: readonly T[];
-    /** Original definitions before layout and UI decoration. */
+    /** Effective definitions (including derived columns), before layout and UI decoration. */
     sourceColumns: readonly ResolvedGridColumn<T, P>[];
+    /** Raw definitions supplied by the host. */
+    inputColumns: readonly ResolvedGridColumn<T,P>[];
     hasModule(id: string): boolean;
     resizeColumn?: (id: string, width: number) => void;
     columns: readonly ResolvedGridColumn<T, P>[];
@@ -89,6 +91,7 @@ export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly buildRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>) => GridPresentation<T,P> | undefined;
     readonly summaryCellProps?: (id:string,columnId:string,context:InteractionContext<T,P>) => HTMLAttributes<HTMLTableCellElement> | undefined;
     readonly transformRows?: (context: ModuleContext<T, P>) => readonly T[];
+    readonly deriveColumns?: (context: ModuleContext<T,P>) => readonly ResolvedGridColumn<T,P>[];
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly sortRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly layoutColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];

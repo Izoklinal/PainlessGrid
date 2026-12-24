@@ -166,3 +166,9 @@ npm run verify пакует и устанавливает библиотеку �
 
 Отдельный /editing и /editing.css: редактируемые колонки с чистыми setters,
 валидация, атомарные вставка и заполнение, undo/redo. [API](modular-editing.md).
+
+### Вычисляемые колонки
+
+Отдельный /formulas и /formulas.css. FormulaModule и useFormulaModule поддерживают
+личные/общие вычисляемые колонки, формулы итогов и динамические схемы.
+[Документация](modular-formulas.md).

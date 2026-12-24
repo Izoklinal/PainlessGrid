@@ -162,6 +162,14 @@
     "./editing.css": {
       "types": "./dist/modules/editing.css.d.ts",
       "default": "./dist/modules/editing.css"
+    },
+    "./formulas": {
+      "types": "./dist/modules/formulas.d.ts",
+      "import": "./dist/modules/formulas.js"
+    },
+    "./formulas.css": {
+      "types": "./dist/modules/formulas.css.d.ts",
+      "default": "./dist/modules/formulas.css"
     }
   },
   "sideEffects": [

@@ -44,6 +44,10 @@ try {
         assert.equal(advanced.filterAdvancedRows([1,2],[{id:'a',getValue:r=>r}],{version:1,search:'',filters:[{columnId:'a',mode:'and',clauses:[{type:'number',operator:'gt',value:'1'}]}]}).length,1);
         const formatting = await import('${pkg.name}/formatting');
         assert.equal(formatting.FormattingModule.id,'formatting');
+        const formula=await import('${pkg.name}/formulas');
+        assert.equal(formula.FormulaModule.id,'formulas');
+        assert.throws(()=>resolveModules([formula.FormulaModule]),/requires a UI host/);
+        assert.equal(resolveModules([formula.createFormulaModule({headless:true})]).length,1);
         const editing=await import('${pkg.name}/editing');
         assert.equal(editing.EditingModule.id,'editing');
         assert.equal(resolveModules([editing.EditingModule]).length,1);
@@ -110,6 +114,10 @@ try {
         import { createAdvancedFilteringModule } from '${pkg.name}/advanced-filtering';
         import '${pkg.name}/advanced-filtering.css';
         import {createFormattingModule} from '${pkg.name}/formatting';
+        import {createFormulaModule,FormulaModule,useFormulaModule} from '${pkg.name}/formulas';
+        import '${pkg.name}/formulas.css';
+        const remoteHook=()=>useFormulaModule({headless:true,schemaSource:async()=>({version:1,columns:[]})});
+        void remoteHook;
         import {createEditingModule,EditingModule} from '${pkg.name}/editing';
         import '${pkg.name}/editing.css';
         import {createAnalyticsModule} from '${pkg.name}/analytics';
@@ -122,7 +130,7 @@ try {
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price,editable:true,setValue:(r,v)=>({...r,price:Number(v)})}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
         const controlled=createRowSelectionModule({selectedIds:new Set(["a"]),onSelectedIdsChange: ids=>console.log(ids.size)});
-        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createEditingModule<Row>({onRowsChange: rows=>console.log(rows.length)}),createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,EditingModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"}),createFormattingModule({storageKey:"format"}),createAnalyticsModule({storageKey:"analytics"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
+        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createFormulaModule({headless:true,initialState:{version:1,columns:[{id:'double',label:'Double',expression:'[price]*2'}]}}),createEditingModule<Row>({onRowsChange: rows=>console.log(rows.length)}),createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,EditingModule,FormulaModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"}),createFormattingModule({storageKey:"format"}),createAnalyticsModule({storageKey:"analytics"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
     `);
     execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'--strict','--noEmit','--target','ES2022','--module','NodeNext','--jsx','react-jsx','--noUncheckedSideEffectImports','--exactOptionalPropertyTypes',file],{stdio:'inherit'});
     const browser=await build({entryPoints:[file],outdir:consumer,bundle:true,write:false,jsx:'automatic'});
@@ -175,6 +183,8 @@ try {
         ['mini+analytics', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {AnalyticsModule} from "${pkg.name}/analytics";`, '[Grid,MiniModules,AnalyticsModule]', ['base.css','presets/mini.css','analytics.css']],
         ['editing-only', `import {Grid} from "${pkg.name}/base"; import {EditingModule} from "${pkg.name}/editing";`, '[Grid,EditingModule]', ['base.css','editing.css']],
         ['mini+editing', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {EditingModule} from "${pkg.name}/editing";`, '[Grid,MiniModules,EditingModule]', ['base.css','presets/mini.css','editing.css']],
+        ['formulas-only', `import {Grid} from "${pkg.name}/base"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,FormulaModule]', ['base.css','formulas.css']],
+        ['mini+formulas', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,MiniModules,FormulaModule]', ['base.css','presets/mini.css','formulas.css']],
         ['full', `import {DataGrid} from "${pkg.name}";`, 'DataGrid', ['style.css']],
     ];
     const sizes = [];
@@ -190,12 +200,13 @@ try {
         const jsGzip = gzipSync(js.contents).length, cssGzip = gzipSync(css.contents).length;
         sizes.push({variant:name, jsBytes:js.contents.length, jsGzip, cssGzip});
         if (name !== 'full') {
-            assert.ok(!js.text.includes('dg__status') && !js.text.includes('Предпросмотр на данных'), name + ': analytical UI leaked');
+            assert.ok(!js.text.includes('dg__status') && (['formulas-only','mini+formulas'].includes(name)||!js.text.includes('Предпросмотр на данных')), name + ': analytical UI leaked');
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), name === 'mini+excel');
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
         }
+        if (!['formulas-only','mini+formulas','full'].includes(name)) assert.ok(!js.text.includes('pg__formula-panel')&&!css.text.includes('.pg__formula-panel'),name+': formulas leaked');
         if (!['editing-only','mini+editing'].includes(name)) assert.ok(!js.text.includes('pg__edit-input')&&!css.text.includes('.pg__edit-input'),name+': editing leaked');
         if (!['analytics-only','mini+analytics'].includes(name)) assert.ok(!js.text.includes('pg__analytics-group')&&!css.text.includes('.pg__analytics-group'),name+': analytics leaked');
         if (!['formatting-only','mini+formatting'].includes(name)) assert.ok(!js.text.includes('pg__format-panel')&&!css.text.includes('.pg__format-panel'),name+': formatting leaked');

@@ -14,8 +14,8 @@ function highlighted(source:string){
     parts.push({value:source.slice(cursor)+'\n',kind:''});
     return parts;
 }
-type Props={label:string;value:string;onChange:(value:string)=>void;columns:readonly {id:string;label:string}[];total?:boolean;placeholder?:string};
-export function FormulaEditor({label,value,onChange,columns,total,placeholder}:Props){
+type Props={label:string;value:string;onChange:(value:string)=>void;columns:readonly {id:string;label:string}[];total?:boolean;placeholder?:string;prefix?:'dg'|'pg'};
+export function FormulaEditor({label,value,onChange,columns,total,placeholder,prefix='dg'}:Props){
     const id=useId();
     const ref=useRef<HTMLTextAreaElement>(null), pre=useRef<HTMLPreElement>(null);
     const pendingCaret=useRef<number|null>(null);
@@ -29,8 +29,8 @@ export function FormulaEditor({label,value,onChange,columns,total,placeholder}:P
         ref.current?.setSelectionRange(pos,pos);
     });
     const [caret,setCaret]=useState(0),[open,setOpen]=useState(false),[selected,setSelected]=useState(0);
-    const prefix=value.slice(0,caret);
-    const partial=/(\[[^\]]*|[A-Za-z_][A-Za-z_0-9]*)$/.exec(prefix)?.[0]??'';
+    const beforeCaret=value.slice(0,caret);
+    const partial=/(\[[^\]]*|[A-Za-z_][A-Za-z_0-9]*)$/.exec(beforeCaret)?.[0]??'';
     const columnMode=partial.startsWith('[');
     const query=(columnMode?partial.slice(1):partial).toLowerCase();
     const functions=total?[...new Set([...TOTAL_FUNCTIONS,...ROW_FUNCTIONS])]:ROW_FUNCTIONS;
@@ -48,10 +48,10 @@ export function FormulaEditor({label,value,onChange,columns,total,placeholder}:P
         onChange(value.slice(0,start)+replacement+(columnMode&&tail.startsWith(']')?tail.slice(1):tail));
         setCaret(pos);setOpen(false);
     };
-    return <div className="dg__field dg__formula-editor">
+    return <div className={prefix+'__field '+prefix+'__formula-editor'}>
         <label htmlFor={id}>{label}</label>
-            <div className="dg__formula-code">
-                <pre ref={pre} aria-hidden="true">{highlighted(value).map((part,i)=><span key={i} className={part.kind?'dg__formula-token--'+part.kind:undefined}>{part.value}</span>)}</pre>
+            <div className={prefix+'__formula-code'}>
+                <pre ref={pre} aria-hidden="true">{highlighted(value).map((part,i)=><span key={i} className={part.kind?prefix+'__formula-token--'+part.kind:undefined}>{part.value}</span>)}</pre>
                 <textarea id={id} ref={ref} aria-label={label} rows={3} value={value} placeholder={placeholder} spellCheck={false}
                     onScroll={e=>{if(pre.current){pre.current.scrollTop=e.currentTarget.scrollTop;pre.current.scrollLeft=e.currentTarget.scrollLeft;}}}
                     onChange={e=>{onChange(e.target.value);setCaret(e.target.selectionStart);setOpen(/(\[[^\]]*|[A-Za-z_][A-Za-z_0-9]*)$/.test(e.target.value.slice(0,e.target.selectionStart)));setSelected(0);}}
@@ -66,7 +66,7 @@ export function FormulaEditor({label,value,onChange,columns,total,placeholder}:P
                         if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();choose(Math.min(selected,suggestions.length-1));}
                     }}/>
             </div>
-        {open&&suggestions.length>0&&<div className="dg__formula-suggestions" role="group" aria-label="Подсказки формулы">
+        {open&&suggestions.length>0&&<div className={prefix+'__formula-suggestions'} role="group" aria-label="Подсказки формулы">
             {suggestions.map((item,i)=><button type="button" key={item.insert} className={i===selected?'is-active':''} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(i)}>{item.name}</button>)}
         </div>}
     </div>;

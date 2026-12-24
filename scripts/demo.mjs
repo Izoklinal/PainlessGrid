@@ -12,9 +12,10 @@ const notice = await readFile('THIRD_PARTY_NOTICES.md', 'utf8');
 await writeFile(out+'index.html', html + '\n<!--\n' + notice + '\n-->');
 if (!process.argv.includes('--build')) {
     createServer(async(request,response) => {
-        if(request.url?.split('?')[0]==='/dynamic-schema.json') {
+        const schemaPath=request.url?.split('?')[0];
+        if(schemaPath==='/dynamic-schema.json'||schemaPath==='/modular-schema.json') {
             try {
-                const schema=await readFile('demo/dynamic-schema.json','utf8');
+                const schema=await readFile('demo'+schemaPath,'utf8');
                 response.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
                 response.end(schema);
             } catch {
