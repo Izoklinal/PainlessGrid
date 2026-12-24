@@ -1,6 +1,6 @@
 {
   "name": "@izoklinal/painlessgrid",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Open-source virtualized React data grid with a framework-independent TypeScript analytics core",
   "type": "module",
   "files": [
