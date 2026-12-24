@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useEffect, useRef, useState } from 'react';
 import type { ModuleContext, InteractionContext } from '../modular/types.js';
 import { applyColumnLayout, clampColumnWidth, emptyColumnLayout, moveLayoutColumn, patchColumnLayout, readColumnLayout } from '../engine/columnLayout.js';
@@ -235,6 +236,7 @@ export function createColumnLayoutModule(options: ColumnLayoutOptions = {}) {
         options.onChange?.(next);
     };
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),(raw:unknown)=>{const s=readColumnLayout(raw);if(!s)throw new Error('Некорректный макет колонок.');return s;},next=>change(ctx,next),options.state!==undefined&&!options.onChange);},
         id: 'column-layout',
         layoutColumns<T,P>(ctx: ModuleContext<T,P>) { return applyColumnLayout(ctx.columns, read(ctx)); },
         resizeColumn<T,P>(ctx: ModuleContext<T,P>, id: string, width: number) {

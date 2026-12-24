@@ -44,7 +44,7 @@ function SortSettings<T,P>({ctx}:{ctx:InteractionContext<T,P>}) {
     </div>;
 }
 export const SortingModule = Object.freeze({
-    id: 'sorting',
+    id: 'sorting', preset: 'sort-rules' as const,
     sortRows: SortingModuleRows,
     settingsTabs<T,P>(ctx:InteractionContext<T,P>) {return [{id:'sort',label:'Сортировка',render:()=> <SortSettings ctx={ctx}/>}];},
     contextMenuItems<T,P>(ctx:InteractionContext<T,P>,target:GridMenuTarget) {

@@ -348,3 +348,7 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Графики (ChartModule)
 
 Подключайте /charts и /charts.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-charts.md).
+
+### Пресеты (PresetModule)
+
+Подключайте /presets и /presets.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-presets.md).

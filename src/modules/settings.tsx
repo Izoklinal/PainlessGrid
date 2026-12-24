@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { GridSettingsTab, InteractionContext } from '../modular/types.js';
 import { DEFAULT, readSettings, type TableSettings } from '../modular/tableSettings.js';
@@ -89,6 +90,7 @@ export function createSettingsModule(options:SettingsOptions={}) {
     };
     return Object.freeze({
         ...createSettingsHostModule(options),
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readSettings,next=>change(ctx,next),false);},
         configureTable<T,P>(ctx:InteractionContext<T,P>) {
             const s=read(ctx);
             return {

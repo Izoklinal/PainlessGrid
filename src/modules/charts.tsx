@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useMemo, useRef, useState } from 'react';
 import type { InteractionContext, GridMenuTarget } from '../modular/types.js';
 import { cellView } from '../modular/cells.js';
@@ -147,6 +148,7 @@ export function createChartModule(options:ChartOptions={}){
         options.onChange?.(next);
     };
     return Object.freeze({id:'charts',requiresUI:['settings'] as const,optional:['range-selection','analytics','pivot','formulas','filtering','advanced-filtering'] as const,
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readChartState,next=>(ctx.updateInteractionState<ChartSource|null>(CHART_REQUEST,null,()=>null),ctx.updateInteractionState<ChartMatrix|null>(CHART_PIVOT,null,()=>null),change(ctx,next)),options.state!==undefined&&!options.onChange);},
         settingsTabs<T,P>(ctx:InteractionContext<T,P>){return [{id:'charts',label:'Графики',render:()=> <ChartPanel ctx={ctx} state={read(ctx)} change={s=>change(ctx,s)} options={options}/> }];},
         contextMenuItems<T,P>(ctx:InteractionContext<T,P>,_target:GridMenuTarget){return [
             {id:'filtered',group:'Графики',label:'График по отфильтрованным данным',run:()=>openChart(ctx,'filtered')},

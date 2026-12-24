@@ -15,6 +15,7 @@ const paths = {
     formulas: 'modules/formulas',
     pivot: 'modules/pivot',
     charts: 'modules/charts',
+    presets: 'modules/presets',
     resizing: 'modules/resizing',
     status: 'modules/status',
     excel: 'modules/excel',
@@ -138,3 +139,9 @@ const chartChangelog=await readFile(changelogPath,'utf8');
 if(!chartChangelog.includes(chartItem))await writeFile(changelogPath,chartChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+chartItem+'\n'));
 const chartReadme=await readFile(readmePath,'utf8');
 if(!chartReadme.includes('### Графики (ChartModule)'))await writeFile(readmePath,chartReadme.trimEnd()+'\n\n### Графики (ChartModule)\n\nПодключайте /charts и /charts.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-charts.md).\n');
+
+const presetItem='- Модульный Grid: PresetModule — единая конфигурация подключённых модулей, частичные пресеты, каталог, JSON, пресет по умолчанию и API для серверного хранения.';
+const presetChangelog=await readFile(changelogPath,'utf8');
+if(!presetChangelog.includes(presetItem))await writeFile(changelogPath,presetChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+presetItem+'\n'));
+const presetReadme=await readFile(readmePath,'utf8');
+if(!presetReadme.includes('### Пресеты (PresetModule)'))await writeFile(readmePath,presetReadme.trimEnd()+'\n\n### Пресеты (PresetModule)\n\nПодключайте /presets и /presets.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-presets.md).\n');

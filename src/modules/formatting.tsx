@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { FormatRule, ValueFormat } from '../gridModel.js';
@@ -96,6 +97,7 @@ export function createFormattingModule(options:FormattingOptions={}){
         options.onChange?.(next);
     };
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readFormattingState,next=>change(ctx,next),controlled!==undefined&&!options.onChange);},
         id:'formatting',
         requiresUI: ['settings'] as const,
         headless: options.headless===true,

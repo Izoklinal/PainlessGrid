@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -190,6 +191,7 @@ export function createAdvancedFilteringModule(options:AdvancedFilteringOptions={
     };
     const open=<T,P>(ctx:InteractionContext<T,P>,value:OpenFilter)=>ctx.updateInteractionState<OpenFilter>(OPEN,null,()=>value);
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readAdvancedFilters,next=>change(ctx,next),controlled!==undefined&&!options.onChange);},
         id:'advanced-filtering',showFilters:true,
         filterRows<T,P>(ctx:ModuleContext<T,P>){return filterAdvancedRows(ctx.rows,ctx.sourceColumns,read(ctx));},
         decorateInteractionColumns<T,P>(columns:readonly ResolvedGridColumn<T,P>[],ctx:InteractionContext<T,P>){

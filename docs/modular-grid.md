@@ -185,3 +185,9 @@ npm run verify пакует и устанавливает библиотеку �
 Отдельный /charts и /charts.css: ChartModule, createChartModule, графики
 по текущей выборке, диапазону, итогам групп и снимку сводной.
 Требуется SettingsHostModule или SettingsModule. [Документация](modular-charts.md).
+
+### Пресеты
+
+Отдельный /presets и /presets.css: PresetModule, createPresetModule,
+выбор разделов, каталог, JSON, конфигурация по умолчанию, управляемый
+каталог и программный API. [Документация](modular-presets.md).

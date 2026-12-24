@@ -76,6 +76,7 @@ export function Grid<T, P = undefined>({
         ...view.context(module), rowIndex, presentation, presentedCells,
         getMenuItems: target => collect(m => m.contextMenuItems?.(interactionContext(m), target)),
         getSettingsTabs: () => collect(m => m.settingsTabs?.(interactionContext(m))),
+        getPresetParticipants: () => resolved.flatMap(m => m.preset ? [{id:m.id,adapter:m.preset,context:interactionContext(m)}] : []),
         tableOptions: tableProps,
         getTable: () => table.current, setColumnPreview,
         getInteractionState: <S,>(key: string, fallback: S): S => interaction.has(key) ? interaction.get(key) as S : fallback,

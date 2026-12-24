@@ -186,6 +186,14 @@
     "./charts.css": {
       "types": "./dist/modules/charts.css.d.ts",
       "default": "./dist/modules/charts.css"
+    },
+    "./presets": {
+      "types": "./dist/modules/presets.d.ts",
+      "import": "./dist/modules/presets.js"
+    },
+    "./presets.css": {
+      "types": "./dist/modules/presets.css.d.ts",
+      "default": "./dist/modules/presets.css"
     }
   },
   "sideEffects": [

@@ -24,7 +24,7 @@ function FilterSettings<T,P>({ctx}:{ctx:InteractionContext<T,P>}) {
     </div>;
 }
 export const FilteringModule = Object.freeze({
-    id: 'filtering',
+    id: 'filtering', preset: 'text-map' as const,
     showFilters: true,
     settingsTabs<T,P>(ctx:InteractionContext<T,P>) {if(ctx.hasModule('advanced-filtering'))return [];return [{id:'filters',label:'Фильтры',render:()=> <FilterSettings ctx={ctx}/>}];},
     contextMenuItems<T,P>(ctx:InteractionContext<T,P>,target:GridMenuTarget) {

@@ -44,7 +44,7 @@ function ResizeHandle({ label, width, commit }: { label: string; width: number; 
 }
 
 export const ResizingModule = Object.freeze({
-    id: 'resizing',
+    id: 'resizing', preset: 'width-map' as const,
     contextMenuItems<T,P>(ctx:ModuleContext<T,P>,target:GridMenuTarget) {
         const column=target.kind==='header'?ctx.columns.find(c=>c.id===target.columnId&&c.resizable!==false):undefined;
         if(!column)return [];

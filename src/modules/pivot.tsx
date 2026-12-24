@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useMemo, useState } from 'react';
 import { VirtualTable } from '../VirtualTable.js';
 import type { VirtualColumn } from '../types.js';
@@ -114,6 +115,7 @@ export function createPivotModule(options:PivotOptions={}){
         options.onChange?.(next);
     };
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readPivotState,next=>change(ctx,next),options.state!==undefined&&!options.onChange);},
         id:'pivot',requiresUI:['settings'] as const,
         optional:['formulas','analytics','filtering','advanced-filtering','editing','formatting'] as const,
         settingsTabs<T,P>(ctx:InteractionContext<T,P>){return [{id:'pivot',label:'Сводная',render:()=> <PivotPanel ctx={ctx} state={read(ctx)} change={s=>change(ctx,s)} options={options}/>}];},

@@ -3,6 +3,7 @@ import type { VirtualColumn, VirtualTableProps, VirtualTableHandle, RowContext, 
 import type { DataColumn, GridValue } from '../gridModel.js';
 import type { EditOptions } from '../engine/edit.js';
 import type { ModuleDependencies } from './registry.js';
+import type { PresetAdapter, PresetCodec } from './presetContract.js';
 
 /** Same column vocabulary as DataGrid; renderCell defaults to getValue. */
 export interface ModularGridColumn<T, P = undefined> extends Omit<VirtualColumn<T, P>, 'renderCell'>, DataColumn<T>, EditOptions<T> {
@@ -78,6 +79,8 @@ export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P
     readonly rowIndex: ReadonlyMap<RowId, number>;
     getMenuItems(target: GridMenuTarget): readonly ModularMenuItem[];
     getSettingsTabs(): readonly GridSettingsTab[];
+    /** Only explicit participants; called on capture/apply, not in the query pipeline. */
+    getPresetParticipants?(): readonly PresetParticipant<T,P>[];
     readonly tableOptions: GridTableOptions<T,P>;
     getInteractionState<S>(key: string, fallback: S): S;
     updateInteractionState<S>(key: string, fallback: S, update: (previous: S) => S): void;
@@ -85,6 +88,11 @@ export interface InteractionContext<T, P = undefined> extends ModuleContext<T, P
     setColumnPreview(preview: VirtualTableProps<T, P>['columnPreview']): void;
 }
 
+export interface PresetParticipant<T,P=undefined> {
+    id:string;
+    adapter: NonNullable<GridModule<T,P>['preset']>;
+    context: InteractionContext<T,P>;
+}
 /** Pure contributions, called during render. Return React components for interactive UI.
  * Do not call React hooks in these callbacks, mutate inputs, or update state during render. */
 export interface GridModule<T, P = undefined> extends ModuleDependencies {
@@ -99,6 +107,7 @@ export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly decorateColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
     readonly showFilters?: boolean;
     readonly contextMenuItems?: (context: InteractionContext<T,P>, target: GridMenuTarget) => readonly ModularMenuItem[];
+    readonly preset?: PresetCodec | ((context: InteractionContext<T,P>) => PresetAdapter | undefined);
     readonly settingsTabs?: (context: InteractionContext<T,P>) => readonly GridSettingsTab[];
     readonly configureTable?: (context: InteractionContext<T,P>) => Partial<GridTableOptions<T,P>>;
     readonly renderInteractionToolbar?: (context: InteractionContext<T,P>) => ReactNode;

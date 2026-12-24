@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Grid } from '../src/base.js';
 import type { GridColumn, GridModule } from '../src/base.js';
 import { MiniModules } from '../src/presets/mini.js';
@@ -9,11 +9,12 @@ import { KeyboardModule } from '../src/modules/keyboard.js';
 import { ColumnLayoutModule, createColumnLayoutModule } from '../src/modules/column-layout.js';
 import { ContextMenuModule } from '../src/modules/context-menu.js';
 import { SettingsModule, SettingsHostModule, createSettingsModule } from '../src/modules/settings.js';
-import { AdvancedFilteringModule, createAdvancedFilteringModule } from '../src/modules/advanced-filtering.js';
+import { AdvancedFilteringModule, createAdvancedFilteringModule, type AdvancedFilterState } from '../src/modules/advanced-filtering.js';
 import { FormattingModule, createFormattingModule } from '../src/modules/formatting.js';
 import { AnalyticsModule, createAnalyticsModule } from '../src/modules/analytics.js';
 import { FormulaModule, useFormulaModule } from '../src/modules/formulas.js';
 import { ChartModule, createChartModule } from '../src/modules/charts.js';
+import { PresetModule, createPresetModule, type PresetApi, type PresetCatalog, type GridPreset } from '../src/modules/presets.js';
 import { PivotModule, createPivotModule } from '../src/modules/pivot.js';
 import { EditingModule } from '../src/modules/editing.js';
 import { ClipboardModule } from '../src/modules/clipboard.js';
@@ -30,6 +31,7 @@ const persistedFilters = createAdvancedFilteringModule({storageKey:"painlessgrid
 const getId = (row: Row) => row.id;
 const CustomModule: GridModule<Row> = {
     id: 'custom',
+    preset:ctx=>({version:1,label:'Пример расширения',snapshot:ctx.getInteractionState('demo.count',false),prepare:raw=>{if(typeof raw!=='boolean')throw new Error('Ожидалось логическое значение');return ()=>ctx.updateInteractionState('demo.count',false,()=>raw);}}),
     requires: ['status'],
     contextMenuItems: ctx => [{id:'toggle',group:'Действия',label:'Показать число строк',checked:ctx.getInteractionState('demo.count',false),
         run:()=>ctx.updateInteractionState('demo.count',false,old=>!old)}],
@@ -41,6 +43,7 @@ const persistedLayout = createColumnLayoutModule({ storageKey: 'painlessgrid.dem
 const persistedSettings = createSettingsModule({storageKey:"painlessgrid.demo.settings.v1"});
 const persistedFormatting=createFormattingModule({storageKey:'painlessgrid.demo.formatting.v1'});
 const persistedAnalytics=createAnalyticsModule({storageKey:"painlessgrid.demo.analytics.v1"});
+const persistedPresets=createPresetModule({storageKey:"painlessgrid.demo.presets.v1"});
 const persistedChart=createChartModule({storageKey:"painlessgrid.demo.charts.v1"});
 const persistedPivot=createPivotModule({storageKey:"painlessgrid.demo.pivot.v1"});
 const headlessAnalytics=createAnalyticsModule({headless:true,initialState:{showTotals:true}});
@@ -50,6 +53,26 @@ const modularSchemaSource=async(signal:AbortSignal)=>{const response=await fetch
 const standard = [...MiniModules, CustomModule];
 const withExcel = [...standard, ExcelModule];
 
+const apiInitial:GridPreset={version:1,id:'server-default',name:'Серверный вид',sections:[
+    {moduleId:'advanced-filtering',version:1,data:{version:1,search:'',filters:[{columnId:'brand',mode:'and',clauses:[],quick:'Beta'}]}},
+    {moduleId:'formatting',version:1,data:{version:1,columns:[]}},
+]};
+function PresetApiDemo({rows}:{rows:readonly Row[]}){
+    const api=useRef<PresetApi|null>(null);
+    const [catalog,setCatalog]=useState<PresetCatalog>({version:1,defaultId:'server-default',presets:[apiInitial]});
+    const [filters,setFilters]=useState<AdvancedFilterState>({version:1,search:'',filters:[]});
+    const [result,setResult]=useState('');
+    const modules=useMemo(()=>[...MiniModules,
+        createAdvancedFilteringModule({state:filters,onChange:setFilters}),
+        createFormattingModule({headless:true,state:{version:1,columns:[{columnId:'price',format:'rubles'}]}}),
+        createPresetModule({headless:true,catalog,onChange:setCatalog,apiRef:api,onApply:r=>setResult(JSON.stringify(r))}),
+    ],[catalog,filters]);
+    return <><button type="button" onClick={()=>{const p=api.current?.capture('Черновик');if(p)api.current?.setCatalog({...catalog,presets:[...catalog.presets,p]});}}>Сохранить через API</button>
+        <button type="button" onClick={()=>api.current?.apply(apiInitial)}>Применить через API</button>
+        <output aria-label="Каталог API">{catalog.presets.length}</output><output aria-label="Результат API">{result}</output>
+        <Grid rows={rows} columns={columns} getRowId={getId} modules={modules} ariaLabel="Preset API"/>
+    </>;
+}
 export function MiniDemo() {
     const [count, setCount] = useState(1000);
     const [mini, setMini] = useState(true);
@@ -67,6 +90,7 @@ export function MiniDemo() {
     const [analytics,setAnalytics]=useState(false);
     const [pivot,setPivot]=useState(false);
     const [charts,setCharts]=useState(false);
+    const [presets,setPresets]=useState(false);
     const [editing,setEditing]=useState(false);
     const [formulas,setFormulas]=useState(false);
     const [remoteFormulas,setRemoteFormulas]=useState(false);
@@ -80,15 +104,16 @@ export function MiniDemo() {
     const activeModules = useMemo(() => [
         ...(mini ? (excel ? withExcel : standard) : (excel ? [ExcelModule] : [])),
         ...(layout ? [persistedLayout] : []), ...(rowSelection ? [RowSelectionModule] : []), ...(rangeSelection ? [RangeSelectionModule] : []),
-        ...(keyboard ? [KeyboardModule] : []), ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[minimalSettings?SettingsHostModule:persistedSettings]:[]), ...(advanced?[persistedFilters]:[]), ...(formatting?[persistedFormatting]:[]), ...(analytics?[persistedAnalytics]:[]), ...(editing?[EditingModule]:[]), ...(formulas?[formulaModule]:[]), ...(pivot?[persistedPivot]:[]), ...(charts?[persistedChart]:[]),
-    ], [mini, excel, rowSelection, rangeSelection, keyboard, clipboard, layout, menus, settings, minimalSettings, advanced, formatting,analytics,editing,formulas,formulaModule,pivot,charts]);
+        ...(keyboard ? [KeyboardModule] : []), ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[minimalSettings?SettingsHostModule:persistedSettings]:[]), ...(advanced?[persistedFilters]:[]), ...(formatting?[persistedFormatting]:[]), ...(analytics?[persistedAnalytics]:[]), ...(editing?[EditingModule]:[]), ...(formulas?[formulaModule]:[]), ...(pivot?[persistedPivot]:[]), ...(charts?[persistedChart]:[]), ...(presets?[persistedPresets]:[]),
+    ], [mini, excel, rowSelection, rangeSelection, keyboard, clipboard, layout, menus, settings, minimalSettings, advanced, formatting,analytics,editing,formulas,formulaModule,pivot,charts,presets]);
     const otherModules = useMemo(() => [...MiniModules, ...(layout ? [ColumnLayoutModule] : []), ...(rowSelection ? [controlledModule] : []),
         ...(rangeSelection ? [RangeSelectionModule] : []), ...(keyboard ? [KeyboardModule] : []),
-        ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[minimalSettings?SettingsHostModule:SettingsModule]:[]), ...(advanced?[AdvancedFilteringModule]:[]), ...(formatting?[FormattingModule]:[]), ...(analytics?[AnalyticsModule]:[]), ...(editing?[EditingModule]:[]), ...(formulas?[FormulaModule]:[]),...(pivot?[PivotModule]:[]),...(charts?[ChartModule]:[])], [rowSelection, controlledModule, rangeSelection, keyboard, clipboard, layout, menus, settings, minimalSettings, advanced, formatting,analytics,editing,formulas,pivot,charts]);
+        ...(clipboard ? [ClipboardModule] : []), ...(menus?[ContextMenuModule]:[]), ...(settings?[minimalSettings?SettingsHostModule:SettingsModule]:[]), ...(advanced?[AdvancedFilteringModule]:[]), ...(formatting?[FormattingModule]:[]), ...(analytics?[AnalyticsModule]:[]), ...(editing?[EditingModule]:[]), ...(formulas?[FormulaModule]:[]),...(pivot?[PivotModule]:[]),...(charts?[ChartModule]:[]),...(presets?[PresetModule]:[])], [rowSelection, controlledModule, rangeSelection, keyboard, clipboard, layout, menus, settings, minimalSettings, advanced, formatting,analytics,editing,formulas,pivot,charts,presets]);
     const rows = useMemo(() => Array.from({ length: count }, (_, id): Row => ({
         id, brand: id % 2 ? 'Beta' : 'Alpha', price: (id * 17) % 103, date:new Date(Date.UTC(2026,0,1+id%31)),
     })), [count]);
     const otherRows=useMemo(()=>rows.slice(0,10),[rows]);
+    if(new URLSearchParams(location.search).has('presetApi'))return <PresetApiDemo rows={otherRows}/>;
     if(new URLSearchParams(location.search).has('headless'))return <Grid rows={rows.slice(0,10)} columns={columns} getRowId={getId} modules={headlessModules} ariaLabel="Headless"/>;
     return <section>
         <div className="demo-head"><div><h1>Модульный PainlessGrid</h1><p>Один Grid, независимые модули.</p></div>
@@ -101,7 +126,7 @@ export function MiniDemo() {
             <label><input type="checkbox" checked={clipboard} onChange={e => setClipboard(e.target.checked)} /> Копирование</label>
             <label><input type="checkbox" checked={layout} onChange={e => setLayout(e.target.checked)} /> Управление колонками</label>
             <label><input type="checkbox" checked={menus} onChange={e=>{setMenus(e.target.checked);if(!e.target.checked&&!settings)setAnalytics(false);}}/> Контекстное меню</label>
-            <label><input type="checkbox" checked={settings} onChange={e=>{setSettings(e.target.checked);if(!e.target.checked){setMinimalSettings(false);setFormatting(false);setFormulas(false);setRemoteFormulas(false);setPivot(false);setCharts(false);if(!menus)setAnalytics(false);}}}/> Настройки</label>
+            <label><input type="checkbox" checked={settings} onChange={e=>{setSettings(e.target.checked);if(!e.target.checked){setMinimalSettings(false);setFormatting(false);setFormulas(false);setRemoteFormulas(false);setPivot(false);setCharts(false);setPresets(false);if(!menus)setAnalytics(false);}}}/> Настройки</label>
             <label><input type="checkbox" checked={minimalSettings} onChange={e=>{setMinimalSettings(e.target.checked);if(e.target.checked)setSettings(true);}}/> Минимальные настройки</label>
             <label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Расширенные фильтры</label>
             <label><input type="checkbox" checked={formatting} onChange={e=>{setFormatting(e.target.checked);if(e.target.checked)setSettings(true);}}/> Оформление</label>
@@ -109,6 +134,7 @@ export function MiniDemo() {
             <label><input type="checkbox" checked={editing} onChange={e=>setEditing(e.target.checked)}/> Редактирование</label>
             <label><input type="checkbox" checked={formulas} onChange={e=>{setFormulas(e.target.checked);if(e.target.checked)setSettings(true);else setRemoteFormulas(false);}}/> Формулы</label>
             <label><input type="checkbox" checked={remoteFormulas} onChange={e=>{setRemoteFormulas(e.target.checked);if(e.target.checked){setFormulas(true);setSettings(true);}}}/> Серверная схема</label>
+            <label><input type="checkbox" checked={presets} onChange={e=>{setPresets(e.target.checked);if(e.target.checked)setSettings(true);}}/> Пресеты</label>
             <label><input type="checkbox" checked={charts} onChange={e=>{setCharts(e.target.checked);if(e.target.checked)setSettings(true);}}/> Графики</label>
             <label><input type="checkbox" checked={pivot} onChange={e=>{setPivot(e.target.checked);if(e.target.checked)setSettings(true);}}/> Сводная</label>
             <label><input type="checkbox" checked={wide} onChange={e => setWide(e.target.checked)} /> 63 столбца</label>

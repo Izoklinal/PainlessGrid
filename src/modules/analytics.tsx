@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import type { GridTableOptions, InteractionContext, ModuleContext, GridPresentation } from '../modular/types.js';
 import { AGGREGATES, columnTotals } from '../gridModel.js';
 import type { Aggregate, ColumnOverride, GridValue, SortRule } from '../gridModel.js';
@@ -55,6 +56,7 @@ export function createAnalyticsModule(options:AnalyticsOptions={}){
         options.onChange?.(next);
     };
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readAnalyticsState,next=>change(ctx,next),options.state!==undefined&&!options.onChange);},
         id:'analytics',
         requiresUI: ['settings','context-menu'] as const,
         headless: options.headless===true,

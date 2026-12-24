@@ -1,3 +1,4 @@
+import { versionedPreset } from '../modular/presetContract.js';
 import { useMemo, useState } from 'react';
 import { FormulaEditor } from '../FormulaEditor.js';
 import { useFormulaSchema } from '../useFormulaSchema.js';
@@ -117,6 +118,7 @@ export function createFormulaModule(options:FormulaOptions={},status?:SchemaStat
         options.onChange?.(next);
     }
     return Object.freeze({
+        preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readFormulaState,next=>change(ctx,next),controlled!==undefined&&!options.onChange);},
         id:'formulas',requiresUI:['settings'] as const,headless:options.headless===true,
         optional:['analytics','sorting','filtering','advanced-filtering','column-layout','formatting','excel','editing','clipboard'] as const,
         deriveColumns<T,P>(ctx:ModuleContext<T,P>):readonly ResolvedGridColumn<T,P>[]{

@@ -89,3 +89,9 @@ PivotModule — независимая виртуализированная пр
 матрицей; собственный UI не связан с legacy SelectionChart. Связь со сводной
 через локальный interaction state, без импорта ChartModule. Подробнее:
 [ADR 0013](adr/0013-modular-charts.md).
+
+PresetModule использует опциональные versioned adapters модулей, а не
+сериализацию внутренних query/interaction maps. Предварительная валидация
+через чистый движок, применение через обычные state setters. Mini содержит
+только декларации своих кодеков; каталог и JSON-логика не входят в Base/Mini.
+[ADR 0014](adr/0014-modular-presets.md), [API](modular-presets.md).
