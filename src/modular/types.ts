@@ -46,8 +46,9 @@ export interface GridSettingsTab {
 export type GridTableOptions<T, P = undefined> = Pick<VirtualTableProps<T, P>,
     'rowHeight' | 'stickyHeader' | 'showHeader' | 'showGroups' | 'className'>;
 
-export type GridPresentation<T,P> = Pick<VirtualTableProps<T,P>, 'rowLayout'|'summaryRows'|'renderGroupRow'|'renderGroupSummaryCell'> & {
+export type GridPresentation<T,P> = Pick<VirtualTableProps<T,P>, 'rowLayout'|'summaryRows'|'renderGroupRow'|'renderGroupSummaryCell'|'rowPins'|'expandedIds'|'onExpandedChange'|'expanderColumnId'|'indentSize'> & {
     values: ReadonlyMap<string, ReadonlyMap<string, GridValue>>;
+    selectionPositions?: NonNullable<VirtualTableProps<T,P>['rowLayout']>['positions'];
 };
 export type PresentedRow<T> = {kind:'data'; id:RowId; row:T} | {kind:'summary'; id:string};
 export interface PresentedCells<T> {
@@ -97,6 +98,7 @@ export interface PresetParticipant<T,P=undefined> {
  * Do not call React hooks in these callbacks, mutate inputs, or update state during render. */
 export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly buildRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>) => GridPresentation<T,P> | undefined;
+    readonly enhanceRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>, presentation: GridPresentation<T,P> | undefined) => GridPresentation<T,P> | undefined;
     readonly summaryCellProps?: (id:string,columnId:string,context:InteractionContext<T,P>) => HTMLAttributes<HTMLTableCellElement> | undefined;
     readonly transformRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly deriveColumns?: (context: ModuleContext<T,P>) => readonly ResolvedGridColumn<T,P>[];

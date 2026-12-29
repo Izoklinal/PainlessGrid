@@ -46,6 +46,10 @@ try {
         assert.equal(formatting.FormattingModule.id,'formatting');
         const formula=await import('${pkg.name}/formulas');
         assert.equal(formula.FormulaModule.id,'formulas');
+        const rowLayout=await import('${pkg.name}/row-layout');
+        assert.equal(rowLayout.RowLayoutModule.id,'row-layout');
+        assert.throws(()=>resolveModules([rowLayout.RowLayoutModule]),/requires a UI host/);
+        assert.equal(resolveModules([rowLayout.createRowLayoutModule({headless:true})]).length,1);
         const presets=await import('${pkg.name}/presets');
         assert.equal(presets.PresetModule.id,'presets');
         assert.throws(()=>resolveModules([presets.PresetModule]),/requires a UI host/);
@@ -155,8 +159,13 @@ try {
         ];
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price,editable:true,setValue:(r,v)=>({...r,price:Number(v)})}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
+        import {createRowLayoutModule,RowLayoutModule} from '${pkg.name}/row-layout';
+        import '${pkg.name}/row-layout.css';
+        const rowLayoutModule=createRowLayoutModule<Row>({headless:true,initialState:{pins:[{id:'a',side:'top'}]}});
+        const testRowLayout:GridModule<Row>=RowLayoutModule;
+        void testRowLayout;
         const controlled=createRowSelectionModule({selectedIds:new Set(["a"]),onSelectedIdsChange: ids=>console.log(ids.size)});
-        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,createFormulaModule({headless:true,initialState:{version:1,columns:[{id:'double',label:'Double',expression:'[price]*2'}]}}),createEditingModule<Row>({onRowsChange: rows=>console.log(rows.length)}),createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,EditingModule,FormulaModule,pivotModule,chartModule,presetModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"}),createFormattingModule({storageKey:"format"}),createAnalyticsModule({storageKey:"analytics"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
+        export const app=<><Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[controlled,rowLayoutModule,createFormulaModule({headless:true,initialState:{version:1,columns:[{id:'double',label:'Double',expression:'[price]*2'}]}}),createEditingModule<Row>({onRowsChange: rows=>console.log(rows.length)}),createClipboardModule({includeHeaders:true}),createColumnLayoutModule({storageKey:"test"})]}/><Grid rows={[{id:'a',price:7}]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,ExcelModule,EditingModule,FormulaModule,pivotModule,chartModule,presetModule,custom,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ColumnLayoutModule,ContextMenuModule,createSettingsModule({storageKey:"table"}),createAdvancedFilteringModule({storageKey:"filters"}),createFormattingModule({storageKey:"format"}),createAnalyticsModule({storageKey:"analytics"})]}/><DataGrid rows={[{id:'a',price:7}]} columns={columns} getRowId={r=>r.id}/><PainlessGrid rows={[]} columns={columns} getRowId={r=>r.id}/></>;
     `);
     execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'--strict','--noEmit','--target','ES2022','--module','NodeNext','--jsx','react-jsx','--noUncheckedSideEffectImports','--exactOptionalPropertyTypes',file],{stdio:'inherit'});
     const browser=await build({entryPoints:[file],outdir:consumer,bundle:true,write:false,jsx:'automatic'});
@@ -211,6 +220,7 @@ try {
         ['mini+editing', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {EditingModule} from "${pkg.name}/editing";`, '[Grid,MiniModules,EditingModule]', ['base.css','presets/mini.css','editing.css']],
         ['formulas-only', `import {Grid} from "${pkg.name}/base"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,FormulaModule]', ['base.css','formulas.css']],
         ['mini+formulas', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,MiniModules,FormulaModule]', ['base.css','presets/mini.css','formulas.css']],
+        ['row-layout-only', `import {Grid} from "${pkg.name}/base"; import {RowLayoutModule} from "${pkg.name}/row-layout";`, '[Grid,RowLayoutModule]', ['base.css','row-layout.css']],
         ['presets-only', `import {Grid} from "${pkg.name}/base"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,PresetModule,SettingsHostModule]', ['base.css','presets.css','settings.css']],
         ['mini+presets', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,MiniModules,PresetModule,SettingsHostModule]', ['base.css','presets/mini.css','presets.css','settings.css']],
         ['charts-only', `import {Grid} from "${pkg.name}/base"; import {ChartModule} from "${pkg.name}/charts"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,ChartModule,SettingsHostModule]', ['base.css','charts.css','settings.css']],
@@ -236,8 +246,9 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), ['mini+excel','pivot-only','mini+pivot'].includes(name));
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'row-layout-only' ? 14000 : name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
         }
+        if(name!=='row-layout-only')assert.ok(!js.text.includes('pg__row-layout-panel')&&!css.text.includes('.pg__row-layout-panel'),name+': row layout leaked');
         if (!['presets-only','mini+presets'].includes(name)) assert.ok(!js.text.includes('pg__preset-panel')&&!css.text.includes('.pg__preset-panel'),name+': presets leaked');
         if (!['charts-only','mini+charts'].includes(name)) assert.ok(!js.text.includes('pg__chart-panel')&&!css.text.includes('.pg__chart-panel'),name+': charts leaked');
         if (!['pivot-only','mini+pivot'].includes(name)) assert.ok(!js.text.includes('pg__pivot-panel')&&!css.text.includes('.pg__pivot-panel'),name+': pivot leaked');

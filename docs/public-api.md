@@ -46,3 +46,6 @@ DataGrid — основной компонент. PainlessGrid — его иде
 `/advanced-filtering`, `/advanced-filtering.css` — AdvancedFilteringModule,
 createAdvancedFilteringModule, AdvancedFilterState, readAdvancedFilters,
 filterAdvancedRows, getAdvancedFacets. [Руководство](modular-advanced-filtering.md).
+
+`/row-layout`, `/row-layout.css` — RowLayoutModule, createRowLayoutModule,
+RowLayoutState, readRowLayoutState, RowPinSide. [API и семантика деталей](modular-row-layout.md).

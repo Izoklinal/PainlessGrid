@@ -95,3 +95,9 @@ PresetModule использует опциональные versioned adapters м
 через чистый движок, применение через обычные state setters. Mini содержит
 только декларации своих кодеков; каталог и JSON-логика не входят в Base/Mini.
 [ADR 0014](adr/0014-modular-presets.md), [API](modular-presets.md).
+
+RowLayoutModule расширяет готовую проекцию Analytics отдельной фазой
+enhanceRowPresentation: переиспользует buildRowModel/partitionPinnedRows,
+сохраняет синтетические группы и итоги, добавляет детали и переменную геометрию
+без изменения корневой выборки. [API](modular-row-layout.md).
+Решение зафиксировано в [ADR 0015](adr/0015-modular-row-layout.md).

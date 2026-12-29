@@ -9,6 +9,13 @@ import type { VirtualTableHandle, RowId, RowContext, VirtualTableProps } from '.
 import './Grid.css';
 
 const EMPTY_MODULES: readonly never[] = [];
+function readSlot<S>(slots:ReadonlyMap<string,unknown>,key:string,fallback:S):S {
+    return slots.has(key)?slots.get(key) as S:fallback;
+}
+function updateSlot<S>(slots:ReadonlyMap<string,unknown>,key:string,fallback:S,update:(value:S)=>S){
+    const current=readSlot(slots,key,fallback),next=update(current);
+    return Object.is(current,next)?slots:new Map(slots).set(key,next);
+}
 
 /** Lightweight flat grid. All feature code is supplied by the caller. */
 export function Grid<T, P = undefined>({
@@ -37,17 +44,12 @@ export function Grid<T, P = undefined>({
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
                 rows: viewRows, sourceRows, inputRows: rows, sourceColumns, inputColumns: baseColumns, columns: viewColumns, getRowId,
-                getModuleState: <S,>(id:string,fallback:S):S => resolved.some(m=>m.id===id) && states.has(id) ? states.get(id) as S : fallback,
+                getModuleState: <S,>(id:string,fallback:S):S => resolved.some(m=>m.id===id) ? readSlot(states,id,fallback) : fallback,
                 hasModule: id => resolved.some(m => m.id === id),
                 ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
-                getState: <S,>(fallback: S): S => states.has(module.id) ? states.get(module.id) as S : fallback,
+                getState: <S,>(fallback: S): S => readSlot(states,module.id,fallback),
                 updateState: <S,>(fallback: S, update: (previous: S) => S) => {
-                    setStates(previous => {
-                        const current = previous.has(module.id) ? previous.get(module.id) as S : fallback;
-                        const next = update(current);
-                        if (Object.is(current, next)) return previous;
-                        return new Map(previous).set(module.id, next);
-                    });
+                    setStates(previous => updateSlot(previous,module.id,fallback,update));
                 },
             };
         }
@@ -79,13 +81,9 @@ export function Grid<T, P = undefined>({
         getPresetParticipants: () => resolved.flatMap(m => m.preset ? [{id:m.id,adapter:m.preset,context:interactionContext(m)}] : []),
         tableOptions: tableProps,
         getTable: () => table.current, setColumnPreview,
-        getInteractionState: <S,>(key: string, fallback: S): S => interaction.has(key) ? interaction.get(key) as S : fallback,
+        getInteractionState: <S,>(key: string, fallback: S): S => readSlot(interaction,key,fallback),
         updateInteractionState: <S,>(key: string, fallback: S, update: (previous: S) => S) => {
-            setInteraction(previous => {
-                const current = previous.has(key) ? previous.get(key) as S : fallback;
-                const next = update(current);
-                return Object.is(current, next) ? previous : new Map(previous).set(key, next);
-            });
+            setInteraction(previous => updateSlot(previous,key,fallback,update));
         },
     });
     let configured = tableProps;
@@ -93,15 +91,17 @@ export function Grid<T, P = undefined>({
     presentation = useMemo(() => {
         const owners=resolved.filter(m=>m.buildRowPresentation);
         if(owners.length>1)throw new Error('PainlessGrid: multiple row presentation modules');
-        return owners[0]?.buildRowPresentation?.(view.context(owners[0]), configured);
+        let result=owners[0]?.buildRowPresentation?.(view.context(owners[0]), configured);
+        for(const m of resolved)if(m.enhanceRowPresentation)result=m.enhanceRowPresentation(view.context(m),configured,result);
+        return result;
     },[resolved,view,configured.rowHeight,configured.showHeader]);
     const summaryModules=resolved.filter(m=>m.summaryCellProps);
     const hasSummarySelection=summaryModules.length>0;
     presentedCells = useMemo(() => {
-        if(!presentation || !hasSummarySelection)return undefined;
+        if(!presentation || (!hasSummarySelection&&!presentation.selectionPositions))return undefined;
         const cells: PresentedRow<T>[] = (presentation.summaryRows??[]).map(r=>({kind:'summary',id:r.id}));
         if(presentation.rowLayout){
-            for(const r of presentation.rowLayout.positions){
+            for(const r of presentation.selectionPositions??presentation.rowLayout.positions){
                 if(!('kind' in r))cells.push({kind:'data',id:r.id,row:r.row});
                 else if(r.kind==='group-summary')cells.push({kind:'summary',id:r.id});
             }
@@ -110,6 +110,7 @@ export function Grid<T, P = undefined>({
     },[presentation,hasSummarySelection,view.rows,getRowId]);
     let display = view.columns;
     for (const module of resolved) if (module.decorateInteractionColumns) display = module.decorateInteractionColumns(display, interactionContext(module));
+    if(presentation?.expanderColumnId)display=[...display].sort((a,b)=>Number(b.id===presentation?.expanderColumnId)-Number(a.id===presentation?.expanderColumnId));
     const rowModules = resolved.filter(m => m.rowProps);
     const rowProps = rowModules.length ? (row: RowContext<T, P>) => {
         let props = getRowProps?.(row) ?? {};

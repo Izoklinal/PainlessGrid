@@ -194,6 +194,14 @@
     "./presets.css": {
       "types": "./dist/modules/presets.css.d.ts",
       "default": "./dist/modules/presets.css"
+    },
+    "./row-layout": {
+      "types": "./dist/modules/row-layout.d.ts",
+      "import": "./dist/modules/row-layout.js"
+    },
+    "./row-layout.css": {
+      "types": "./dist/modules/row-layout.css.d.ts",
+      "default": "./dist/modules/row-layout.css"
     }
   },
   "sideEffects": [

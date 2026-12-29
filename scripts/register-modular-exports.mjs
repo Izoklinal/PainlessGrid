@@ -20,6 +20,7 @@ const paths = {
     status: 'modules/status',
     excel: 'modules/excel',
     'row-selection': 'modules/row-selection',
+    'row-layout': 'modules/row-layout',
     'range-selection': 'modules/range-selection',
     keyboard: 'modules/keyboard',
     'column-layout': 'modules/column-layout',
@@ -145,3 +146,15 @@ const presetChangelog=await readFile(changelogPath,'utf8');
 if(!presetChangelog.includes(presetItem))await writeFile(changelogPath,presetChangelog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+presetItem+'\n'));
 const presetReadme=await readFile(readmePath,'utf8');
 if(!presetReadme.includes('### Пресеты (PresetModule)'))await writeFile(readmePath,presetReadme.trimEnd()+'\n\n### Пресеты (PresetModule)\n\nПодключайте /presets и /presets.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-presets.md).\n');
+
+const rowLayoutItem='- Модульный Grid: RowLayoutModule — закрепление, индивидуальные высоты, вложенные детали, массовое раскрытие, интеграция с группировкой и пресетами.';
+const rowLayoutChangelog=await readFile(changelogPath,'utf8');
+if(!rowLayoutChangelog.includes(rowLayoutItem)){
+    const heading=/^## Unreleased\s*$/m;
+    const updated=heading.test(rowLayoutChangelog)
+        ? rowLayoutChangelog.replace(heading,'## Unreleased\n\n'+rowLayoutItem+'\n')
+        : rowLayoutChangelog.replace(/^# [^\n]+\n/,match=>match+'\n## Unreleased\n\n'+rowLayoutItem+'\n');
+    await writeFile(changelogPath,updated);
+}
+const rowLayoutReadme=await readFile(readmePath,'utf8');
+if(!rowLayoutReadme.includes('### Макет строк (RowLayoutModule)'))await writeFile(readmePath,rowLayoutReadme.trimEnd()+'\n\n### Макет строк (RowLayoutModule)\n\nПодключайте /row-layout и /row-layout.css. Закрепление, высоты, вложенные детали и состояние в пресетах. См. [руководство](docs/modular-row-layout.md).\n');

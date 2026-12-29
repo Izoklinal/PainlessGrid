@@ -48,7 +48,7 @@ export function createRowSelectionModule(options: RowSelectionOptions = {}) {
         id: 'row-selection',
         contextMenuItems<T,P>(ctx:InteractionContext<T,P>, target:GridMenuTarget) {
             const selected=ids(ctx);
-            const id=target.kind==='cell'&&ctx.rowIndex.has(target.rowId)?target.rowId:undefined;
+            const id=target.kind==='cell'?target.rowId:undefined;
             return [
                 ...(id===undefined?[]:[{id:'row',group:'Строка',label:'Выбрать строку',checked:selected.has(id),
                     run:()=>commit(ctx,options.multiple===false?(selected.has(id)?new Set<RowId>():new Set([id])):toggleRowIds(selected,[id],!selected.has(id)),id)}]),
@@ -65,8 +65,12 @@ export function createRowSelectionModule(options: RowSelectionOptions = {}) {
                 header: options.multiple === false ? null : <AllRowsCheckbox ctx={ctx} selected={selected}
                     commit={next => commit(ctx, next, null)} />,
                 renderCell: ({ id, index }) => <Checkbox label={'Выделить строку ' + String(id)} checked={selected.has(id)} change={(checked, shift) => {
-                    const start = anchor === null ? undefined : ctx.rowIndex.get(anchor);
-                    const affected = shift && start !== undefined ? rowIdRange(ctx.rows, ctx.getRowId, start, ctx.rowIndex.get(id) ?? index) : [id];
+                    const presented=ctx.presentedCells;
+                    const start=anchor===null?undefined:presented?presented.index.get(JSON.stringify(['data',anchor])):ctx.rowIndex.get(anchor);
+                    const end=presented?presented.index.get(JSON.stringify(['data',id])):ctx.rowIndex.get(id)??index;
+                    const affected=shift&&start!==undefined&&end!==undefined
+                        ? presented ? presented.rows.slice(Math.min(start,end),Math.max(start,end)+1).flatMap(r=>r.kind==='data'?[r.id]:[])
+                            : rowIdRange(ctx.rows,ctx.getRowId,start,end) : [id];
                     const next = options.multiple === false ? (checked ? new Set([id]) : new Set<RowId>())
                         : toggleRowIds(selected, affected, checked);
                     commit(ctx, next, shift && start !== undefined ? anchor : id);

@@ -1,3 +1,4 @@
+import { createRowLayoutModule } from '../src/modules/row-layout.js';
 import { useMemo, useRef, useState } from 'react';
 import { Grid } from '../src/base.js';
 import type { GridColumn, GridModule } from '../src/base.js';
@@ -73,6 +74,11 @@ function PresetApiDemo({rows}:{rows:readonly Row[]}){
         <Grid rows={rows} columns={columns} getRowId={getId} modules={modules} ariaLabel="Preset API"/>
     </>;
 }
+type LayoutRow=Row & {children?:LayoutRow[]};
+const layoutColumns:GridColumn<LayoutRow>[]=columns;
+const rowLayoutDemo=createRowLayoutModule<LayoutRow>({storageKey:'painlessgrid.demo.row-layout.v1',getChildren:r=>r.children});
+const rowLayoutModules=[...MiniModules,RowSelectionModule,RangeSelectionModule,KeyboardModule,ClipboardModule,ContextMenuModule,SettingsHostModule,rowLayoutDemo,persistedAnalytics,persistedPresets];
+const layoutRows:LayoutRow[]=Array.from({length:1000},(_,id)=>({id,brand:id%2?'Beta':'Alpha',price:id,date:new Date(2026,0,1),...(id<10?{children:[{id:10000+id,brand:'Detail',price:99,date:new Date(2026,0,1)}]}:{})}));
 export function MiniDemo() {
     const [count, setCount] = useState(1000);
     const [mini, setMini] = useState(true);
@@ -113,6 +119,7 @@ export function MiniDemo() {
         id, brand: id % 2 ? 'Beta' : 'Alpha', price: (id * 17) % 103, date:new Date(Date.UTC(2026,0,1+id%31)),
     })), [count]);
     const otherRows=useMemo(()=>rows.slice(0,10),[rows]);
+    if(new URLSearchParams(location.search).has('rowLayout'))return <><a href="?mini">← Модули</a><Grid rows={layoutRows} columns={layoutColumns} getRowId={getId} modules={rowLayoutModules} ariaLabel="Row layout"/></>;
     if(new URLSearchParams(location.search).has('presetApi'))return <PresetApiDemo rows={otherRows}/>;
     if(new URLSearchParams(location.search).has('headless'))return <Grid rows={rows.slice(0,10)} columns={columns} getRowId={getId} modules={headlessModules} ariaLabel="Headless"/>;
     return <section>
@@ -141,6 +148,7 @@ export function MiniDemo() {
             <label>Строки <select aria-label="Строки Mini" value={count} onChange={e => setCount(Number(e.target.value))}>
                 <option value={0}>0</option><option value={10}>10</option><option value={1000}>1000</option><option value={100000}>100000</option>
             </select></label>
+            <a href="?mini&amp;rowLayout">Макет строк</a>
             <a href="?local">Полный грид</a>
         </div></div>
         <Grid rows={rows} columns={shownColumns} getRowId={getId} modules={activeModules} ariaLabel="Mini" />

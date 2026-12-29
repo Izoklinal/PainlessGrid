@@ -352,3 +352,7 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Пресеты (PresetModule)
 
 Подключайте /presets и /presets.css вместе с SettingsHostModule или SettingsModule. См. [руководство](docs/modular-presets.md).
+
+### Макет строк (RowLayoutModule)
+
+Подключайте /row-layout и /row-layout.css. Закрепление, высоты, вложенные детали и состояние в пресетах. См. [руководство](docs/modular-row-layout.md).

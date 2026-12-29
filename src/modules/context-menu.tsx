@@ -24,9 +24,10 @@ function targetAt<T,P>(ctx: InteractionContext<T,P>, viewport: HTMLElement, elem
     const columnId = position && ctx.columns.some(c => c.id === position.column.id && !c.hidden) ? position.column.id : undefined;
     if(cell.dataset.pgSummaryId)return {kind:'summary',summaryId:cell.dataset.pgSummaryId,...(columnId===undefined?{}:{columnId})};
     if (cell.tagName === 'TH') return columnId === undefined ? {kind:'table'} : {kind:'header',columnId};
-    const index = Number(cell.closest('tr')?.getAttribute('data-pg-menu-row') ?? NaN);
-    if (!Number.isInteger(index) || index < 0 || index >= ctx.rows.length) return {kind:'table'};
-    return {kind:'cell',rowId:ctx.getRowId(ctx.rows[index]), ...(columnId === undefined ? {} : {columnId})};
+    const encoded=cell.closest('tr')?.getAttribute('data-pg-menu-row');
+    if(encoded==null)return {kind:'table'};
+    const rowId=JSON.parse(encoded) as import('../types.js').RowId;
+    return {kind:'cell',rowId, ...(columnId === undefined ? {} : {columnId})};
 }
 function nativeTarget(element: Element) {
     const interactive = element.closest('input,textarea,select,a,button,[role="button"],[contenteditable="true"],[data-pg-interactive]');
@@ -163,7 +164,7 @@ function Controller<T,P>({ctx,onError}:{ctx:InteractionContext<T,P>;onError?: ((
 export function createContextMenuModule(options:ContextMenuOptions={}) {
     return Object.freeze({
         id:'context-menu', focusable:true,
-        rowProps<T,P>(row:import('../types.js').RowContext<T,P>,ctx:InteractionContext<T,P>) {return {'data-pg-menu-row':ctx.rowIndex.get(row.id)} as HTMLAttributes<HTMLTableRowElement>;},
+        rowProps<T,P>(row:import('../types.js').RowContext<T,P>) {return {'data-pg-menu-row':JSON.stringify(row.id)} as HTMLAttributes<HTMLTableRowElement>;},
         renderInteraction<T,P>(ctx:InteractionContext<T,P>) {return <Controller ctx={ctx} onError={options.onError}/>;},
     });
 }

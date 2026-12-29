@@ -83,6 +83,7 @@ function prepare<T,P>(ctx:InteractionContext<T,P>,range:Selection,input:string[]
         if(presented && point?.kind!=='data')throw new Error('Итоги и строки вне таблицы нельзя редактировать.');
         const row=point?.kind==='data'?point.row:ctx.rows[i];
         if(row===undefined)throw new Error('Диапазон выходит за пределы таблицы.');
+        if(!ctx.rowIndex.has(ctx.getRowId(row)))throw new Error('Вложенные строки доступны только для чтения.');
         rows.push(row);
     }
     const adjusted={anchor:{row:0,column:rect.c0},focus:{row:height-1,column:rect.c1}};
