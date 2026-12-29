@@ -21,6 +21,7 @@ const paths = {
     excel: 'modules/excel',
     'row-selection': 'modules/row-selection',
     'row-layout': 'modules/row-layout',
+    'tree-data': 'modules/tree-data',
     'data-source': 'modules/data-source',
     worker: 'modules/worker',
     'worker-runtime': 'worker-runtime',
@@ -174,3 +175,9 @@ const workerLog=await readFile(changelogPath,'utf8');
 if(!workerLog.includes(workerItem))await writeFile(changelogPath,workerLog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+workerItem+'\n'));
 const workerReadme=await readFile(readmePath,'utf8');
 if(!workerReadme.includes('### Web Worker (WorkerModule)'))await writeFile(readmePath,workerReadme.trimEnd()+'\n\n### Web Worker (WorkerModule)\n\nПодключайте /worker и /worker.css; выделенный worker использует /worker-runtime, транспорт без React доступен через /worker-client. См. [руководство](docs/modular-worker.md).\n');
+
+const treeItem='- Модульный Grid: TreeDataModule — иерархические данные, фильтрация с предками, сортировка соседних узлов и независимое раскрытие.';
+const treeLog=await readFile(changelogPath,'utf8');
+if(!treeLog.includes(treeItem))await writeFile(changelogPath,treeLog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+treeItem+'\n'));
+const treeReadme=await readFile(readmePath,'utf8');
+if(!treeReadme.includes('### Дерево (TreeDataModule)'))await writeFile(readmePath,treeReadme.trimEnd()+'\n\n### Дерево (TreeDataModule)\n\nПодключайте /tree-data и /tree-data.css. См. [руководство](docs/modular-tree-data.md).\n');

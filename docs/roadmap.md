@@ -18,4 +18,6 @@
 - [x] RowLayoutModule: закрепление, высоты, детали, состояние и пресеты.
 - [x] DataSourceModule: серверные запросы и согласованная семантика страниц.
 - [x] WorkerModule: фоновые вычисления.
-- [ ] TreeDataModule, MasterDetailModule, расширенный ExportModule.
+- [x] TreeDataModule: иерархия, фильтры с предками, сортировка соседей.
+- [ ] MasterDetailModule.
+- [ ] Расширенный ExportModule.

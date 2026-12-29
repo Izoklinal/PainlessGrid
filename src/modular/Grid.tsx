@@ -38,12 +38,12 @@ export function Grid<T, P = undefined>({
     })), [columns]);
 
     const view = useMemo(() => {
-        let viewRows = rows, sourceRows = rows;
+        let viewRows = rows, sourceRows = rows, filtered=false;
         let viewColumns = baseColumns as readonly ResolvedGridColumn<T,P>[], sourceColumns = viewColumns;
         const resizeOwner = resolved.find(m => m.resizeColumn);
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
-                rows: viewRows, sourceRows, inputRows: rows, sourceColumns, inputColumns: baseColumns, columns: viewColumns, getRowId,
+                rows: viewRows, sourceRows, filtered, inputRows: rows, sourceColumns, inputColumns: baseColumns, columns: viewColumns, getRowId,
                 getModuleState: <S,>(id:string,fallback:S):S => {
                     const owner=resolved.find(m=>m.id===id);
                     return owner ? (owner.readQueryState?.(states.get(id)) ?? readSlot(states,id,fallback)) as S : fallback;
@@ -62,7 +62,10 @@ export function Grid<T, P = undefined>({
         sourceColumns = viewColumns;
         if (!resolved.find(m=>m.remoteQuery)) {
             for(const m of resolved) if(m.filterRows) viewRows=m.filterRows(context(m));
+            filtered=viewRows.length<sourceRows.length;
+            for(const m of resolved) if(m.completeFilteredRows) viewRows=m.completeFilteredRows(context(m));
             for(const m of resolved) if(m.sortRows) viewRows=m.sortRows(context(m));
+            for(const m of resolved) if(m.orderQueriedRows) viewRows=m.orderQueriedRows(context(m));
         }
         for(const m of resolved)if(m.layoutColumns)viewColumns=m.layoutColumns(context(m));
         for(const m of resolved)if(m.decorateColumns)viewColumns=m.decorateColumns(context(m));

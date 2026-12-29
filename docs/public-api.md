@@ -59,3 +59,9 @@ DataSource, DataSourceRequest, DataSourcePage. [Контракт серверн�
 ModularWorkerRequest/Response; `/worker-runtime` — installWorkerRuntime,
 createWorkerMessageHandler. Runtime/transport не зависят от React.
 [Контракт Web Worker](modular-worker.md).
+
+### TreeData
+- /tree-data: createTreeDataModule, TreeDataOptions, TreeDataState, readTreeState.
+- /tree-data.css: стили.
+- /core: алгоритмы индексирования и layout дерева.
+См. [modular-tree-data.md](modular-tree-data.md).

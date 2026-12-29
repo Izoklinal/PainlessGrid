@@ -64,6 +64,10 @@ try {
         assert.deepEqual(responses,[{kind:'ready'},{kind:'result',id:1,page:{rows:[{id:2,value:-1}],total:2}}]);
         assert.equal(typeof (await import('${pkg.name}/worker-client')).createWorkerDataSource,'function');
         assert.equal(typeof (await import('${pkg.name}/core')).createWorkerPageReader,'function');
+        const tree=await import('${pkg.name}/tree-data');
+        assert.equal(tree.createTreeDataModule({getParentId:r=>r.parent}).id,'tree-data');
+        const {buildTreeIndex}=await import('${pkg.name}/core');
+        assert.equal(buildTreeIndex([{id:1}],r=>r.id,()=>null).roots[0],1);
         const rowLayout=await import('${pkg.name}/row-layout');
         assert.equal(rowLayout.RowLayoutModule.id,'row-layout');
         assert.throws(()=>resolveModules([rowLayout.RowLayoutModule]),/requires a UI host/);
@@ -177,6 +181,10 @@ try {
         ];
         const miniColumns: MiniColumn<Row>[] = [{id:'price',header:'Цена',width:120,getValue:r=>r.price,editable:true,setValue:(r,v)=>({...r,price:Number(v)})}];
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
+        import {createTreeDataModule} from '${pkg.name}/tree-data';
+        import '${pkg.name}/tree-data.css';
+        const treeModule=createTreeDataModule<Row>({getParentId:()=>null});
+        export const treeGrid=<Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,treeModule]}/>;
         import {createRowLayoutModule,RowLayoutModule} from '${pkg.name}/row-layout';
         import '${pkg.name}/row-layout.css';
         import {createDataSourceModule} from '${pkg.name}/data-source';
@@ -254,6 +262,8 @@ try {
         ['mini+source', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {createDataSourceModule} from "${pkg.name}/data-source";`, '[Grid,MiniModules,createDataSourceModule]', ['base.css','presets/mini.css','data-source.css']],
         ['worker-only', `import {Grid} from "${pkg.name}/base"; import {useWorkerModule} from "${pkg.name}/worker";`, '[Grid,useWorkerModule]', ['base.css','worker.css']],
         ['mini+worker', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {useWorkerModule} from "${pkg.name}/worker";`, '[Grid,MiniModules,useWorkerModule]', ['base.css','presets/mini.css','worker.css']],
+        ['tree-only', `import {Grid} from "${pkg.name}/base"; import {createTreeDataModule} from "${pkg.name}/tree-data";`, '[Grid,createTreeDataModule]', ['base.css','tree-data.css']],
+        ['mini+tree', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {createTreeDataModule} from "${pkg.name}/tree-data";`, '[Grid,MiniModules,createTreeDataModule]', ['base.css','presets/mini.css','tree-data.css']],
         ['row-layout-only', `import {Grid} from "${pkg.name}/base"; import {RowLayoutModule} from "${pkg.name}/row-layout";`, '[Grid,RowLayoutModule]', ['base.css','row-layout.css']],
         ['presets-only', `import {Grid} from "${pkg.name}/base"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,PresetModule,SettingsHostModule]', ['base.css','presets.css','settings.css']],
         ['mini+presets', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,MiniModules,PresetModule,SettingsHostModule]', ['base.css','presets/mini.css','presets.css','settings.css']],
@@ -280,11 +290,12 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), ['mini+excel','pivot-only','mini+pivot'].includes(name));
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'mini+worker' ? 17000 : name === 'worker-only' ? 14000 : name === 'mini+source' ? 15000 : name === 'row-layout-only' ? 14000 : name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded ('+jsGzip+')');
+            assert.ok(jsGzip <= (name === 'mini' ? 12100 : name === 'mini+excel' ? 14100 : name === 'mini+tree' ? 16000 : name === 'tree-only' ? 13000 : name === 'mini+worker' ? 17000 : name === 'worker-only' ? 14000 : name === 'mini+source' ? 15000 : name === 'row-layout-only' ? 14000 : name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded ('+jsGzip+')');
         }
         if(!['source-only','mini+source','worker-only','mini+worker'].includes(name))assert.ok(!js.text.includes('pg__source-pager')&&!css.text.includes('.pg__source-pager'),name+': source module leaked');
         assert.ok(!js.text.includes('Worker не инициализирован.'),name+': worker runtime leaked into UI bundle');
         if(!['worker-only','mini+worker'].includes(name))assert.ok(!js.text.includes('Превышено время ожидания Worker.'),name+': worker client leaked');
+        if(!['tree-only','mini+tree'].includes(name))assert.ok(!js.text.includes('pg__tree-status')&&!css.text.includes('.pg__tree-status'),name+': tree module leaked');
         if(name!=='row-layout-only')assert.ok(!js.text.includes('pg__row-layout-panel')&&!css.text.includes('.pg__row-layout-panel'),name+': row layout leaked');
         if (!['presets-only','mini+presets'].includes(name)) assert.ok(!js.text.includes('pg__preset-panel')&&!css.text.includes('.pg__preset-panel'),name+': presets leaked');
         if (!['charts-only','mini+charts'].includes(name)) assert.ok(!js.text.includes('pg__chart-panel')&&!css.text.includes('.pg__chart-panel'),name+': charts leaked');

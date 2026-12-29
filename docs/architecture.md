@@ -107,3 +107,7 @@ enhanceRowPresentation: переиспользует buildRowModel/partitionPinn
 WorkerModule переиспользует DataSourceModule; query pipeline в выделенном
 Worker, сериализуемая схема колонок, кэш одной выборки, latest-wins очередь.
 [API](modular-worker.md), [ADR 0017](adr/0017-modular-worker.md).
+
+TreeDataModule: плоский индекс parent ID, фазы completeFilteredRows
+и orderQueriedRows, раскрытие только в представлении. [API](modular-tree-data.md),
+[ADR 0018](adr/0018-modular-tree-data.md).

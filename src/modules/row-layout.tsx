@@ -89,10 +89,22 @@ export function createRowLayoutModule<T=unknown,P=undefined>(options:RowLayoutOp
     }
     return {
         id:'row-layout',requiresUI:['settings','context-menu'],headless:options.headless===true,
-        optional:['analytics','range-selection','row-selection','keyboard','clipboard','presets'],
+        optional:['tree-data','analytics','range-selection','row-selection','keyboard','clipboard','presets'],
         preset:ctx=>versionedPreset(read(ctx),readRowLayoutState,next=>change(ctx,next),options.state!==undefined&&!options.onChange),
         enhanceRowPresentation(ctx,table,previous){
             const s=read(ctx),heights=new Map(s.heights.map(h=>[h.id,h.height])),base=table.rowHeight??32;
+            if(ctx.hasModule('tree-data')){
+                if(options.getChildren)throw new Error('PainlessGrid: tree-data owns children; omit RowLayout getChildren');
+                if(!previous?.rowLayout)throw new Error('PainlessGrid: tree presentation missing');
+                let totalHeight=0;
+                const positions=previous.rowLayout.positions.map(p=>{
+                    const height='kind' in p?p.height:heights.get(p.id)??p.height,start=totalHeight;
+                    totalHeight+=height;
+                    return {...p,height,start,end:totalHeight};
+                });
+                const rowLayout={positions,totalHeight},pins=rowPins(s),{top,body,bottom}=partitionPinnedRows(rowLayout,pins);
+                return {...previous,rowLayout,rowPins:pins,selectionPositions:[...top,...body.positions,...bottom]};
+            }
             const expandedIds=new Set(s.expanded);
             const layout=composeRowLayout({rows:ctx.rows,getRowId:ctx.getRowId,getChildren:options.getChildren,expandedIds,
                 rowHeight:(row,depth)=>heights.get(ctx.getRowId(row))??(typeof base==='function'?base(row,depth):base)},previous?.rowLayout);

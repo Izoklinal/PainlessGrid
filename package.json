@@ -226,6 +226,14 @@
     "./worker-client": {
       "types": "./dist/workerDataSource.d.ts",
       "import": "./dist/workerDataSource.js"
+    },
+    "./tree-data": {
+      "types": "./dist/modules/tree-data.d.ts",
+      "import": "./dist/modules/tree-data.js"
+    },
+    "./tree-data.css": {
+      "types": "./dist/modules/tree-data.css.d.ts",
+      "default": "./dist/modules/tree-data.css"
     }
   },
   "sideEffects": [

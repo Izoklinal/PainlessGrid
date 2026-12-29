@@ -60,6 +60,8 @@ export interface ModuleContext<T, P = undefined> extends ModuleState {
     getModuleState<S>(id: string, fallback:S): S;
     /** Unfiltered observations after row transforms. */
     sourceRows: readonly T[];
+    /** Whether local filters removed rows before hierarchy reconciliation. */
+    filtered?: boolean;
     /** Raw input supplied by the host. */
     inputRows: readonly T[];
     /** Effective definitions (including derived columns), before layout and UI decoration. */
@@ -107,6 +109,10 @@ export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly transformRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly deriveColumns?: (context: ModuleContext<T,P>) => readonly ResolvedGridColumn<T,P>[];
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];
+    /** Optional hierarchy/context reconciliation after all filters, before sorting. */
+    readonly completeFilteredRows?: (context: ModuleContext<T,P>) => readonly T[];
+    /** Optional canonical query order after all sorters. */
+    readonly orderQueriedRows?: (context: ModuleContext<T,P>) => readonly T[];
     readonly sortRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly layoutColumns?: (context: ModuleContext<T, P>) => readonly ResolvedGridColumn<T, P>[];
     readonly resizeColumn?: (context: ModuleContext<T, P>, id: string, width: number) => void;

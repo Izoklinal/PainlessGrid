@@ -364,3 +364,7 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Web Worker (WorkerModule)
 
 Подключайте /worker и /worker.css; выделенный worker использует /worker-runtime, транспорт без React доступен через /worker-client. См. [руководство](docs/modular-worker.md).
+
+### Дерево (TreeDataModule)
+
+Подключайте /tree-data и /tree-data.css. См. [руководство](docs/modular-tree-data.md).

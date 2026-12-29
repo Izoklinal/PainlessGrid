@@ -1,0 +1,4 @@
+.pg__tree-cell .vt__content { margin-inline-start: var(--pg-tree-indent, 0px); gap: 2px; }
+.pg__tree-depth { font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
+.pg__tree-status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pg__tree-status button { color: inherit; background: transparent; border: 1px solid var(--pg-border, currentColor); border-radius: 4px; padding: 3px 6px; cursor: pointer; font: inherit; }

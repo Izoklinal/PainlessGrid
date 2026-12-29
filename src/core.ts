@@ -17,3 +17,5 @@ export type { CellIdentity, IdentitySelection } from './engine/selection.js';
 export * from './engine/columnLayout.js';
 export * from './engine/modularSource.js';
 export * from './engine/modularWorker.js';
+
+export * from './engine/treeData.js';

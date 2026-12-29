@@ -26,7 +26,11 @@ Scope: whole repository. Read docs/architecture.md and relevant API docs before 
 - For engine changes, add meaningful large-set benchmarks or regression tests. Do not silently relax thresholds.
 
 ## Verification
-Before completion:
+Development modes agreed with the owner: see docs/development-state.md.
+Standard/Economy can defer unrelated regression, offline and release checks;
+run typecheck and targeted checks, full unit suite for core changes, package
+checks for new entrypoints as applicable. Never mark deferred checks as passed.
+Full pre-release verification:
 
     npm ci
     npm run verify
