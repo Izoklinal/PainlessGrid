@@ -20,8 +20,12 @@ try {
     await page.getByText('126051212',{exact:true}).waitFor();
     await page.getByText('Локальная таблица').click();
     await page.locator('.vt__row').first().waitFor();
+    await page.goto(pathToFileURL(process.argv[2] ?? '.demo/index.html').href+'?mini&modularWorker');
+    await page.getByLabel('Web Worker',{exact:true}).getByText(/Строки 1–100 из 250000/).waitFor();
+    await page.getByRole('button',{name:'Следующая страница'}).click();
+    await page.getByLabel('Web Worker',{exact:true}).getByText(/Строки 101–200 из 250000/).waitFor();
     assert.deepEqual(errors,[]);
-    console.log('Offline HTML OK — local table, worker, second page and return.');
+    console.log('Offline HTML OK — local table, legacy and modular workers, second page and return.');
 } finally {
     await browser.close();
 }

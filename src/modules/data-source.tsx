@@ -9,6 +9,7 @@ export * from '../engine/modularSource.js';
 
 export interface DataSourceOptions<T>{
     source:DataSource<T>;
+    sourceLabel?:string;
     pageSize?:number;
     pageSizes?:readonly number[];
     debounceMs?:number;
@@ -56,7 +57,7 @@ function Pager<T,P>({ctx,options,state,request,queryKey,keyValue,sizes}:{
     },[source,keyValue,debounce]);
     const go=(offset:number)=>update({queryKey,offset,limit:request.limit});
     const retry=()=>ctx.updateState(state,old=>({...old,refresh:old.refresh+1}));
-    return <div className="pg__source-pager" aria-label="Серверные данные" aria-busy={!result}>
+    return <div className="pg__source-pager" aria-label={options.sourceLabel??"Серверные данные"} aria-busy={!result}>
         <span>{!result?'Загрузка…':result.error?'Ошибка загрузки':total?('Строки '+(request.offset+1)+'–'+(request.offset+page!.rows.length)+' из '+total):'Нет данных'}</span>
         {result?.error&&<span className="pg__source-error">{result.error}</span>}
         <button type="button" aria-label="Первая страница" disabled={!page||!request.offset} onClick={()=>go(0)}>«</button>

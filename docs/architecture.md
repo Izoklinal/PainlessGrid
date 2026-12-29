@@ -103,3 +103,7 @@ enhanceRowPresentation: переиспользует buildRowModel/partitionPinn
 Решение зафиксировано в [ADR 0015](adr/0015-modular-row-layout.md).
 
 Модульный удалённый источник описан в [руководстве](modular-data-source.md). Он владеет глобальной фазой фильтрации/сортировки; последующие операции — по странице.
+
+WorkerModule переиспользует DataSourceModule; query pipeline в выделенном
+Worker, сериализуемая схема колонок, кэш одной выборки, latest-wins очередь.
+[API](modular-worker.md), [ADR 0017](adr/0017-modular-worker.md).

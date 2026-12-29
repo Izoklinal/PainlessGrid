@@ -53,3 +53,9 @@ RowLayoutState, readRowLayoutState, RowPinSide. [API и семантика де�
 `/data-source`, `/data-source.css` — createDataSourceModule, DataSourceOptions,
 DataSource, DataSourceRequest, DataSourcePage. [Контракт серверного источника](modular-data-source.md).
 Чистые функции buildDataSourceQuery и validateDataSourcePage также доступны из /core.
+
+`/worker`, `/worker.css` — useWorkerModule, WorkerModuleOptions,
+`/worker-client` — createWorkerDataSource и сериализуемые WorkerColumn,
+ModularWorkerRequest/Response; `/worker-runtime` — installWorkerRuntime,
+createWorkerMessageHandler. Runtime/transport не зависят от React.
+[Контракт Web Worker](modular-worker.md).

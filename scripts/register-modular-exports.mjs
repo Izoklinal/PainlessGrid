@@ -22,6 +22,9 @@ const paths = {
     'row-selection': 'modules/row-selection',
     'row-layout': 'modules/row-layout',
     'data-source': 'modules/data-source',
+    worker: 'modules/worker',
+    'worker-runtime': 'worker-runtime',
+    'worker-client': 'workerDataSource',
     'range-selection': 'modules/range-selection',
     keyboard: 'modules/keyboard',
     'column-layout': 'modules/column-layout',
@@ -33,7 +36,7 @@ const paths = {
 pkg.exports ??= {};
 for (const [key, file] of Object.entries(paths)) {
     pkg.exports['./' + key] = { types: './dist/' + file + '.d.ts', import: './dist/' + file + '.js' };
-    if (key !== 'status') pkg.exports['./' + key + '.css'] = { types: './dist/' + file + '.css.d.ts', default: './dist/' + file + '.css' };
+    if (!['status','worker-runtime','worker-client'].includes(key)) pkg.exports['./' + key + '.css'] = { types: './dist/' + file + '.css.d.ts', default: './dist/' + file + '.css' };
 }
 await writeFile(filename, JSON.stringify(pkg, null, 2) + '\n');
 console.log('Modular exports registered. Existing package version and registry preserved.');
@@ -165,3 +168,9 @@ const sourceLog=await readFile(changelogPath,'utf8');
 if(!sourceLog.includes(sourceItem))await writeFile(changelogPath,sourceLog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+sourceItem+'\n'));
 const sourceReadme=await readFile(readmePath,'utf8');
 if(!sourceReadme.includes('### Серверный источник (DataSourceModule)'))await writeFile(readmePath,sourceReadme.trimEnd()+'\n\n### Серверный источник (DataSourceModule)\n\nПодключайте /data-source и /data-source.css. Сервер выполняет запросы по всему набору данных, Grid виртуализирует текущую страницу. См. [руководство](docs/modular-data-source.md).\n');
+
+const workerItem='- Модульный Grid: WorkerModule — фоновые фильтрация/сортировка, кэш запроса, постраничный результат, отмена и управление жизненным циклом.';
+const workerLog=await readFile(changelogPath,'utf8');
+if(!workerLog.includes(workerItem))await writeFile(changelogPath,workerLog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+workerItem+'\n'));
+const workerReadme=await readFile(readmePath,'utf8');
+if(!workerReadme.includes('### Web Worker (WorkerModule)'))await writeFile(readmePath,workerReadme.trimEnd()+'\n\n### Web Worker (WorkerModule)\n\nПодключайте /worker и /worker.css; выделенный worker использует /worker-runtime, транспорт без React доступен через /worker-client. См. [руководство](docs/modular-worker.md).\n');

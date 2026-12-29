@@ -210,6 +210,22 @@
     "./data-source.css": {
       "types": "./dist/modules/data-source.css.d.ts",
       "default": "./dist/modules/data-source.css"
+    },
+    "./worker": {
+      "types": "./dist/modules/worker.d.ts",
+      "import": "./dist/modules/worker.js"
+    },
+    "./worker.css": {
+      "types": "./dist/modules/worker.css.d.ts",
+      "default": "./dist/modules/worker.css"
+    },
+    "./worker-runtime": {
+      "types": "./dist/worker-runtime.d.ts",
+      "import": "./dist/worker-runtime.js"
+    },
+    "./worker-client": {
+      "types": "./dist/workerDataSource.d.ts",
+      "import": "./dist/workerDataSource.js"
     }
   },
   "sideEffects": [

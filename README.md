@@ -360,3 +360,7 @@ Mini включает сортировку, быстрые фильтры, из�
 ### Серверный источник (DataSourceModule)
 
 Подключайте /data-source и /data-source.css. Сервер выполняет запросы по всему набору данных, Grid виртуализирует текущую страницу. См. [руководство](docs/modular-data-source.md).
+
+### Web Worker (WorkerModule)
+
+Подключайте /worker и /worker.css; выделенный worker использует /worker-runtime, транспорт без React доступен через /worker-client. См. [руководство](docs/modular-worker.md).

@@ -9,7 +9,7 @@ await rm('dist', { recursive: true, force: true });
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'tsconfig.json'], { stdio: 'inherit' });
 
 await build({
-    entryPoints: [dir + 'index.ts', dir + 'core.ts', dir + 'base.ts',
+    entryPoints: [dir + 'index.ts', dir + 'core.ts', dir + 'base.ts', dir + 'worker-runtime.ts', dir + 'workerDataSource.ts', dir + 'modules/worker.ts',
         ...['sorting', 'filtering', 'advanced-filtering', 'formatting', 'analytics', 'editing', 'formulas', 'pivot', 'charts', 'presets', 'resizing', 'status', 'excel', 'row-selection', 'row-layout', 'data-source', 'range-selection', 'clipboard', 'keyboard', 'column-layout', 'context-menu', 'settings'].map(name => dir + 'modules/' + name + '.tsx'),
         dir + 'presets/mini.ts'],
     outbase: dir,

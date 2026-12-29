@@ -200,3 +200,9 @@ npm run verify пакует и устанавливает библиотеку �
 ### Серверная пагинация
 
 `createDataSourceModule({source})` из отдельного entrypoint `/data-source` заменяет локальный запрос, оставляя прежние UI-модули сортировки/фильтрации. См. [контракт](modular-data-source.md).
+
+### Web Worker
+
+`useWorkerModule` из `/worker` — альтернативный DataSource для локальных
+снимков. Сортировка и фильтры выполняются в выделенном потоке; UI и
+пагинация неизменны. См. [руководство](modular-worker.md).
