@@ -49,3 +49,7 @@ filterAdvancedRows, getAdvancedFacets. [Руководство](modular-advanced
 
 `/row-layout`, `/row-layout.css` — RowLayoutModule, createRowLayoutModule,
 RowLayoutState, readRowLayoutState, RowPinSide. [API и семантика деталей](modular-row-layout.md).
+
+`/data-source`, `/data-source.css` — createDataSourceModule, DataSourceOptions,
+DataSource, DataSourceRequest, DataSourcePage. [Контракт серверного источника](modular-data-source.md).
+Чистые функции buildDataSourceQuery и validateDataSourcePage также доступны из /core.

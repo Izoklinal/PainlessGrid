@@ -8,7 +8,7 @@ type FilterState = ReadonlyMap<string, string>;
 const EMPTY: FilterState = new Map();
 
 function setFilter<T,P>(ctx:ModuleContext<T,P>,id:string,text:string){
-    ctx.updateState(EMPTY,previous=>{const next=new Map(previous);if(text)next.set(id,text);else next.delete(id);return next;});
+    ctx.updateState(EMPTY,previous=>{const next=new Map(previous);if(text)return next.set(id,text);next.delete(id);return next;});
 }
 function FilterSettings<T,P>({ctx}:{ctx:InteractionContext<T,P>}) {
     const [search,setSearch]=useState('');
@@ -60,14 +60,7 @@ export const FilteringModule = Object.freeze({
                 ...column,
                 filterContent: <input className="pg__filter" type="text" aria-label={'Фильтр: ' + column.label}
                     value={values.get(column.id) ?? ''}
-                    onChange={event => {
-                        const text = event.target.value;
-                        ctx.updateState(EMPTY, previous => {
-                            const next = new Map(previous);
-                            if (text) next.set(column.id, text); else next.delete(column.id);
-                            return next;
-                        });
-                    }} />,
+                    onChange={event => setFilter(ctx,column.id,event.target.value)} />,
             };
         });
     },

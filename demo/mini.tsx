@@ -1,3 +1,4 @@
+import { DataSourceDemo } from "./dataSource.js";
 import { createRowLayoutModule } from '../src/modules/row-layout.js';
 import { useMemo, useRef, useState } from 'react';
 import { Grid } from '../src/base.js';
@@ -119,11 +120,12 @@ export function MiniDemo() {
         id, brand: id % 2 ? 'Beta' : 'Alpha', price: (id * 17) % 103, date:new Date(Date.UTC(2026,0,1+id%31)),
     })), [count]);
     const otherRows=useMemo(()=>rows.slice(0,10),[rows]);
+    if(new URLSearchParams(location.search).has('dataSource'))return <><a href="?mini">← Модули</a><DataSourceDemo/></>;
     if(new URLSearchParams(location.search).has('rowLayout'))return <><a href="?mini">← Модули</a><Grid rows={layoutRows} columns={layoutColumns} getRowId={getId} modules={rowLayoutModules} ariaLabel="Row layout"/></>;
     if(new URLSearchParams(location.search).has('presetApi'))return <PresetApiDemo rows={otherRows}/>;
     if(new URLSearchParams(location.search).has('headless'))return <Grid rows={rows.slice(0,10)} columns={columns} getRowId={getId} modules={headlessModules} ariaLabel="Headless"/>;
     return <section>
-        <div className="demo-head"><div><h1>Модульный PainlessGrid</h1><p>Один Grid, независимые модули.</p></div>
+        <div className="demo-head"><div><h1>Модульный PainlessGrid</h1><p>Один Grid, независимые модули. <a href="?mini&dataSource">Серверный источник</a></p></div>
         <div className="demo-controls">
             <label><input type="checkbox" checked={mini} onChange={e => setMini(e.target.checked)} /> Mini</label>
             <label><input type="checkbox" checked={excel} onChange={e => setExcel(e.target.checked)} /> Excel-модуль</label>

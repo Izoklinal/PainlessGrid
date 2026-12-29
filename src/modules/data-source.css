@@ -1,0 +1,6 @@
+.pg__source-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;font-size:12px}
+.pg__source-pager button,.pg__source-pager select{font:inherit;color:inherit;background:var(--vt-surface,var(--color-surface,#fff));border:1px solid var(--vt-border,var(--color-border,#ccc));border-radius:4px;min-height:26px;padding:3px 8px}
+.pg__source-pager button:disabled{opacity:.45;cursor:default}
+.pg__source-pager label{display:flex;align-items:center;gap:5px}
+.pg__source-pager small{opacity:.75;margin-inline-start:auto}
+.pg__source-error{color:#dc2626;overflow-wrap:anywhere}

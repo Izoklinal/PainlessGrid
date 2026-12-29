@@ -15,3 +15,4 @@ export { resolveIdentitySelection, toggleRowIds, rowIdRange, nextCell } from './
 export type { CellIdentity, IdentitySelection } from './engine/selection.js';
 
 export * from './engine/columnLayout.js';
+export * from './engine/modularSource.js';

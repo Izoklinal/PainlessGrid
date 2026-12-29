@@ -202,6 +202,14 @@
     "./row-layout.css": {
       "types": "./dist/modules/row-layout.css.d.ts",
       "default": "./dist/modules/row-layout.css"
+    },
+    "./data-source": {
+      "types": "./dist/modules/data-source.d.ts",
+      "import": "./dist/modules/data-source.js"
+    },
+    "./data-source.css": {
+      "types": "./dist/modules/data-source.css.d.ts",
+      "default": "./dist/modules/data-source.css"
     }
   },
   "sideEffects": [

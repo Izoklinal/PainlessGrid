@@ -44,8 +44,11 @@ export function Grid<T, P = undefined>({
         function context(module: GridModule<T, P>): ModuleContext<T, P> {
             return {
                 rows: viewRows, sourceRows, inputRows: rows, sourceColumns, inputColumns: baseColumns, columns: viewColumns, getRowId,
-                getModuleState: <S,>(id:string,fallback:S):S => resolved.some(m=>m.id===id) ? readSlot(states,id,fallback) : fallback,
-                hasModule: id => resolved.some(m => m.id === id),
+                getModuleState: <S,>(id:string,fallback:S):S => {
+                    const owner=resolved.find(m=>m.id===id);
+                    return owner ? (owner.readQueryState?.(states.get(id)) ?? readSlot(states,id,fallback)) as S : fallback;
+                },
+                hasModule: id => resolved.some(m=>m.id===id),
                 ...(resizeOwner ? { resizeColumn: (id: string, width: number) => resizeOwner.resizeColumn!(context(resizeOwner), id, width) } : {}),
                 getState: <S,>(fallback: S): S => readSlot(states,module.id,fallback),
                 updateState: <S,>(fallback: S, update: (previous: S) => S) => {
@@ -57,10 +60,12 @@ export function Grid<T, P = undefined>({
         sourceRows = viewRows;
         for (const module of resolved) if (module.deriveColumns) viewColumns = module.deriveColumns(context(module));
         sourceColumns = viewColumns;
-        for (const module of resolved) if (module.filterRows) viewRows = module.filterRows(context(module));
-        for (const module of resolved) if (module.sortRows) viewRows = module.sortRows(context(module));
-        for (const module of resolved) if (module.layoutColumns) viewColumns = module.layoutColumns(context(module));
-        for (const module of resolved) if (module.decorateColumns) viewColumns = module.decorateColumns(context(module));
+        if (!resolved.find(m=>m.remoteQuery)) {
+            for(const m of resolved) if(m.filterRows) viewRows=m.filterRows(context(m));
+            for(const m of resolved) if(m.sortRows) viewRows=m.sortRows(context(m));
+        }
+        for(const m of resolved)if(m.layoutColumns)viewColumns=m.layoutColumns(context(m));
+        for(const m of resolved)if(m.decorateColumns)viewColumns=m.decorateColumns(context(m));
         return { rows: viewRows, columns: viewColumns, context };
     }, [rows, baseColumns, resolved, states, getRowId]);
 
@@ -130,9 +135,8 @@ export function Grid<T, P = undefined>({
         return node == null || node === false ? [] : [<Fragment key={module.id}>{node}</Fragment>];
     });
 
-    const staticStatus = useMemo(() => new Map(resolved.filter(module => module.renderStatus).map(module =>
-        [module.id, module.renderStatus!(view.context(module))])), [resolved, view]);
-    const status = resolved.filter(module => module.renderStatus || module.renderInteractionStatus);
+    const staticStatus = useMemo(() => resolved.map(m=>m.renderStatus?.(view.context(m))), [resolved, view]);
+    const status = resolved.some(m=>m.renderStatus||m.renderInteractionStatus);
     const focusable = resolved.some(m => m.focusable);
     return <div className={['pg', gridClassName].filter(Boolean).join(' ')}>
         {(toolbar.length > 0 || interactionToolbar.length > 0) && <div className="pg__toolbar">
@@ -163,8 +167,8 @@ export function Grid<T, P = undefined>({
             rowHeight={configured.rowHeight ?? 32}
             showFilters={resolved.some(module => module.showFilters)} />
         {resolved.map(module => module.renderInteraction && <Fragment key={module.id}>{module.renderInteraction(interactionContext(module))}</Fragment>)}
-        {status.length > 0 && <div className="pg__status" role="status">
-            {status.map(module => <Fragment key={module.id}>{staticStatus.get(module.id)}{module.renderInteractionStatus?.(interactionContext(module))}</Fragment>)}
+        {status && <div className="pg__status" role="status">
+            {resolved.map((m,i) => <Fragment key={m.id}>{staticStatus[i]}{m.renderInteractionStatus?.(interactionContext(m))}</Fragment>)}
         </div>}
     </div>;
 }

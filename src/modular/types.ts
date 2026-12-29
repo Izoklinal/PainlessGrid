@@ -100,6 +100,10 @@ export interface GridModule<T, P = undefined> extends ModuleDependencies {
     readonly buildRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>) => GridPresentation<T,P> | undefined;
     readonly enhanceRowPresentation?: (context: ModuleContext<T,P>, options: GridTableOptions<T,P>, presentation: GridPresentation<T,P> | undefined) => GridPresentation<T,P> | undefined;
     readonly summaryCellProps?: (id:string,columnId:string,context:InteractionContext<T,P>) => HTMLAttributes<HTMLTableCellElement> | undefined;
+    /** A remote row provider owns filter/sort; other modules still supply controls. */
+    readonly remoteQuery?: boolean;
+    /** Effective query state, including controlled and initial values. */
+    readonly readQueryState?: (rawSlot: unknown) => unknown;
     readonly transformRows?: (context: ModuleContext<T, P>) => readonly T[];
     readonly deriveColumns?: (context: ModuleContext<T,P>) => readonly ResolvedGridColumn<T,P>[];
     readonly filterRows?: (context: ModuleContext<T, P>) => readonly T[];

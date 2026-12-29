@@ -46,6 +46,12 @@ try {
         assert.equal(formatting.FormattingModule.id,'formatting');
         const formula=await import('${pkg.name}/formulas');
         assert.equal(formula.FormulaModule.id,'formulas');
+        const dataSource=await import('${pkg.name}/data-source');
+        const remote=dataSource.createDataSourceModule({source:async()=>({rows:[],total:0})});
+        assert.equal(remote.id,'data-source');
+        assert.equal(typeof (await import('${pkg.name}/core')).buildDataSourceQuery,'function');
+        assert.equal(resolveModules([remote]).length,1);
+        assert.throws(()=>resolveModules([remote,{id:'editing'}]),/conflicts/);
         const rowLayout=await import('${pkg.name}/row-layout');
         assert.equal(rowLayout.RowLayoutModule.id,'row-layout');
         assert.throws(()=>resolveModules([rowLayout.RowLayoutModule]),/requires a UI host/);
@@ -161,6 +167,10 @@ try {
         const custom: GridModule<Row>={id:'custom',renderStatus:({rows})=>rows.length};
         import {createRowLayoutModule,RowLayoutModule} from '${pkg.name}/row-layout';
         import '${pkg.name}/row-layout.css';
+        import {createDataSourceModule} from '${pkg.name}/data-source';
+        import '${pkg.name}/data-source.css';
+        const sourceModule=createDataSourceModule<Row>({source:async(q,signal)=>({rows:signal.aborted?[]:[{id:String(q.offset),price:0}],total:1})});
+        export const serverGrid=<Grid rows={[]} columns={miniColumns} getRowId={r=>r.id} modules={[...MiniModules,sourceModule]}/>;
         const rowLayoutModule=createRowLayoutModule<Row>({headless:true,initialState:{pins:[{id:'a',side:'top'}]}});
         const testRowLayout:GridModule<Row>=RowLayoutModule;
         void testRowLayout;
@@ -220,6 +230,8 @@ try {
         ['mini+editing', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {EditingModule} from "${pkg.name}/editing";`, '[Grid,MiniModules,EditingModule]', ['base.css','presets/mini.css','editing.css']],
         ['formulas-only', `import {Grid} from "${pkg.name}/base"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,FormulaModule]', ['base.css','formulas.css']],
         ['mini+formulas', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {FormulaModule} from "${pkg.name}/formulas";`, '[Grid,MiniModules,FormulaModule]', ['base.css','presets/mini.css','formulas.css']],
+        ['source-only', `import {Grid} from "${pkg.name}/base"; import {createDataSourceModule} from "${pkg.name}/data-source";`, '[Grid,createDataSourceModule]', ['base.css','data-source.css']],
+        ['mini+source', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {createDataSourceModule} from "${pkg.name}/data-source";`, '[Grid,MiniModules,createDataSourceModule]', ['base.css','presets/mini.css','data-source.css']],
         ['row-layout-only', `import {Grid} from "${pkg.name}/base"; import {RowLayoutModule} from "${pkg.name}/row-layout";`, '[Grid,RowLayoutModule]', ['base.css','row-layout.css']],
         ['presets-only', `import {Grid} from "${pkg.name}/base"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,PresetModule,SettingsHostModule]', ['base.css','presets.css','settings.css']],
         ['mini+presets', `import {Grid} from "${pkg.name}/base"; import {MiniModules} from "${pkg.name}/presets/mini"; import {PresetModule} from "${pkg.name}/presets"; import {SettingsHostModule} from "${pkg.name}/settings";`, '[Grid,MiniModules,PresetModule,SettingsHostModule]', ['base.css','presets/mini.css','presets.css','settings.css']],
@@ -246,8 +258,9 @@ try {
             assert.ok(!css.text.includes('.dg__status'), name + ': legacy CSS leaked');
             assert.equal(js.text.includes('sheet1.xml'), ['mini+excel','pivot-only','mini+pivot'].includes(name));
             assert.ok(cssGzip <= 4096, name + ': CSS budget exceeded');
-            assert.ok(jsGzip <= (name === 'row-layout-only' ? 14000 : name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded');
+            assert.ok(jsGzip <= (name === 'mini+source' ? 15000 : name === 'row-layout-only' ? 14000 : name === 'mini+presets' ? 22000 : name === 'presets-only' ? 18000 : name === 'mini+charts' ? 20000 : name === 'charts-only' ? 16000 : name === 'mini+pivot' ? 19000 : name === 'pivot-only' ? 16000 : name === 'mini+formulas' ? 22000 : name === 'formulas-only' ? 18000 : name === 'mini+editing' ? 19000 : name === 'editing-only' ? 16000 : name === 'mini+analytics' ? 19000 : name === 'analytics-only' ? 16000 : name === 'mini+advanced' ? 20000 : name === 'mini+formatting' ? 18000 : name === 'formatting-only' ? 15000 : name === 'mini+interaction' || name === 'mini+layout' || name === 'mini+surfaces' ? 18000 : name === 'advanced-only' ? 16000 : name === 'mini+excel' || name === 'layout-only' || name === 'settings-only' || name === 'settings-host-only' || name === 'menu-only' ? 14000 : 12000), name + ': JS budget exceeded ('+jsGzip+')');
         }
+        if(!['source-only','mini+source'].includes(name))assert.ok(!js.text.includes('pg__source-pager')&&!css.text.includes('.pg__source-pager'),name+': source module leaked');
         if(name!=='row-layout-only')assert.ok(!js.text.includes('pg__row-layout-panel')&&!css.text.includes('.pg__row-layout-panel'),name+': row layout leaked');
         if (!['presets-only','mini+presets'].includes(name)) assert.ok(!js.text.includes('pg__preset-panel')&&!css.text.includes('.pg__preset-panel'),name+': presets leaked');
         if (!['charts-only','mini+charts'].includes(name)) assert.ok(!js.text.includes('pg__chart-panel')&&!css.text.includes('.pg__chart-panel'),name+': charts leaked');

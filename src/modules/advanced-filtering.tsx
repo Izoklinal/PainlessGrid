@@ -77,6 +77,7 @@ function Facets<T,P>({ctx,state,draft,change}:{ctx:ModuleContext<T,P>;state:Adva
     const first=Math.max(0,Math.min(Math.floor(scroll/30)-3,visible.length-1));
     const set=(keys?:string[])=>{const next={...draft};if(keys===undefined)delete next.selectedKeys;else next.selectedKeys=keys;change(next);};
     return <div className="pg__af-facets">
+        {ctx.hasModule('data-source')&&<small>Список только с загруженной страницы. При выборе значений во всём источнике останутся только указанные ключи.</small>}
         <input type="search" aria-label="Поиск по значениям" placeholder="Поиск по значениям" value={query} onChange={e=>{setQuery(e.target.value);setScroll(0);if(list.current)list.current.scrollTop=0;}}/>
         <div className="pg__af-actions">
             <button type="button" onClick={()=>set()}>Все значения</button><button type="button" onClick={()=>set([])}>Снять все</button>
@@ -192,7 +193,7 @@ export function createAdvancedFilteringModule(options:AdvancedFilteringOptions={
     const open=<T,P>(ctx:InteractionContext<T,P>,value:OpenFilter)=>ctx.updateInteractionState<OpenFilter>(OPEN,null,()=>value);
     return Object.freeze({
         preset<T,P>(ctx:InteractionContext<T,P>){return versionedPreset(read(ctx),readAdvancedFilters,next=>change(ctx,next),controlled!==undefined&&!options.onChange);},
-        id:'advanced-filtering',showFilters:true,
+        id:'advanced-filtering',showFilters:true,readQueryState:(slot:unknown)=>controlled??slot??fallback,
         filterRows<T,P>(ctx:ModuleContext<T,P>){return filterAdvancedRows(ctx.rows,ctx.sourceColumns,read(ctx));},
         decorateInteractionColumns<T,P>(columns:readonly ResolvedGridColumn<T,P>[],ctx:InteractionContext<T,P>){
             const state=read(ctx),byId=new Map(state.filters.map(f=>[f.columnId,f]));

@@ -21,6 +21,7 @@ const paths = {
     excel: 'modules/excel',
     'row-selection': 'modules/row-selection',
     'row-layout': 'modules/row-layout',
+    'data-source': 'modules/data-source',
     'range-selection': 'modules/range-selection',
     keyboard: 'modules/keyboard',
     'column-layout': 'modules/column-layout',
@@ -158,3 +159,9 @@ if(!rowLayoutChangelog.includes(rowLayoutItem)){
 }
 const rowLayoutReadme=await readFile(readmePath,'utf8');
 if(!rowLayoutReadme.includes('### Макет строк (RowLayoutModule)'))await writeFile(readmePath,rowLayoutReadme.trimEnd()+'\n\n### Макет строк (RowLayoutModule)\n\nПодключайте /row-layout и /row-layout.css. Закрепление, высоты, вложенные детали и состояние в пресетах. См. [руководство](docs/modular-row-layout.md).\n');
+
+const sourceItem='- Модульный Grid: DataSourceModule — серверная пагинация, глобальная сортировка/фильтрация, отмена запросов и повторная загрузка.';
+const sourceLog=await readFile(changelogPath,'utf8');
+if(!sourceLog.includes(sourceItem))await writeFile(changelogPath,sourceLog.replace(/^## Unreleased\s*$/m,'## Unreleased\n\n'+sourceItem+'\n'));
+const sourceReadme=await readFile(readmePath,'utf8');
+if(!sourceReadme.includes('### Серверный источник (DataSourceModule)'))await writeFile(readmePath,sourceReadme.trimEnd()+'\n\n### Серверный источник (DataSourceModule)\n\nПодключайте /data-source и /data-source.css. Сервер выполняет запросы по всему набору данных, Grid виртуализирует текущую страницу. См. [руководство](docs/modular-data-source.md).\n');

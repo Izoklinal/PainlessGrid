@@ -16,6 +16,6 @@
 ## 0.6 — продолжение модульной миграции
 
 - [x] RowLayoutModule: закрепление, высоты, детали, состояние и пресеты.
-- [ ] DataSourceModule: серверные запросы и согласованная семантика страниц.
+- [x] DataSourceModule: серверные запросы и согласованная семантика страниц.
 - [ ] WorkerModule: фоновые вычисления.
 - [ ] TreeDataModule, MasterDetailModule, расширенный ExportModule.
